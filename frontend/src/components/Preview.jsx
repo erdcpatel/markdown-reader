@@ -71,12 +71,13 @@ const MermaidBlock = ({ code, onImageClick }) => {
     };
 
     return (
-        <div
-            className="mermaid-diagram my-6 p-4 bg-slate-50 rounded-lg border border-slate-200 cursor-pointer hover:shadow-lg transition-all group relative"
-            ref={ref}
-            dangerouslySetInnerHTML={{ __html: svg }}
-            onClick={handleClick}
-        >
+        <div className="mermaid-diagram my-6 p-4 bg-slate-50 rounded-lg border border-slate-200 cursor-pointer hover:shadow-lg transition-all group relative">
+            <div
+                className="w-full h-full"
+                ref={ref}
+                dangerouslySetInnerHTML={{ __html: svg }}
+                onClick={handleClick}
+            />
             <div className="absolute top-2 right-2 p-2 bg-black bg-opacity-50 hover:bg-opacity-70 rounded-lg text-white opacity-0 group-hover:opacity-100 transition-all pointer-events-none">
                 <Maximize2 size={16} />
             </div>
@@ -86,6 +87,34 @@ const MermaidBlock = ({ code, onImageClick }) => {
 
 export default function Preview({ content }) {
     const [fullscreenImage, setFullscreenImage] = useState(null);
+
+    // Simple Error Boundary to avoid blank screen when markdown rendering throws
+    class PreviewErrorBoundary extends React.Component {
+        constructor(props) {
+            super(props);
+            this.state = { hasError: false, error: null };
+        }
+
+        static getDerivedStateFromError(error) {
+            return { hasError: true, error };
+        }
+
+        componentDidCatch(error, info) {
+            console.error('Preview render error:', error, info);
+        }
+
+        render() {
+            if (this.state.hasError) {
+                return (
+                    <div className="p-6 bg-red-50 rounded border border-red-200 text-red-700">
+                        <h3 className="font-semibold mb-2">Failed to render preview</h3>
+                        <pre className="whitespace-pre-wrap text-sm">{String(this.state.error)}</pre>
+                    </div>
+                );
+            }
+            return this.props.children;
+        }
+    }
 
     const components = {
         code({ node, inline, className, children, ...props }) {
@@ -139,9 +168,11 @@ export default function Preview({ content }) {
     return (
         <div className="h-full w-full px-12 py-8 overflow-auto bg-white markdown-body">
             <div className="max-w-4xl mx-auto">
-                <ReactMarkdown components={components}>
-                    {content}
-                </ReactMarkdown>
+                <PreviewErrorBoundary>
+                    <ReactMarkdown components={components}>
+                        {content}
+                    </ReactMarkdown>
+                </PreviewErrorBoundary>
             </div>
 
             {fullscreenImage && (

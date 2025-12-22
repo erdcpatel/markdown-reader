@@ -7,9 +7,22 @@ from typing import List, Optional
 
 app = FastAPI()
 
-DOCS_DIR = os.path.abspath("docs")
-if not os.path.exists(DOCS_DIR):
-    os.makedirs(DOCS_DIR)
+# Make the docs root configurable via environment variable `MARKDOWN_ROOT` or `DOCS_DIR`.
+# If not provided, fall back to a sensible default `docs` inside the project.
+_env_docs = os.environ.get("MARKDOWN_ROOT") or os.environ.get("DOCS_DIR")
+_test_fallback = "/Users/dhavalpatel/.gemini/antigravity/scratch/markdown_reader_v2"
+if _env_docs:
+    DOCS_DIR = os.path.abspath(_env_docs)
+elif os.path.exists(_test_fallback):
+    # For local testing (per request), prefer this path if it exists.
+    DOCS_DIR = os.path.abspath(_test_fallback)
+else:
+    DOCS_DIR = os.path.abspath("docs")
+    if not os.path.exists(DOCS_DIR):
+        os.makedirs(DOCS_DIR)
+
+# Canonical docs root for containment checks (handles Windows case-insensitive paths)
+DOCS_DIR_CANONICAL = os.path.normcase(os.path.realpath(DOCS_DIR))
 
 app.add_middleware(
     CORSMiddleware,
@@ -93,19 +106,56 @@ def search_markdown_files(root_dir: str, query: str) -> List[dict]:
                     print(f"Error searching file {file_path}: {e}")
     return results
 
+
+def resolve_path(path: Optional[str]) -> str:
+    """
+    Resolve a path provided by the frontend or API consumer.
+    - If `path` is absolute -> return it as an absolute path.
+    - If `path` is relative -> treat it as relative to `DOCS_DIR`.
+    - If `path` is None or empty -> return `DOCS_DIR`.
+    """
+    # Resolve canonical docs root each call in case env changes at runtime
+    docs_root = DOCS_DIR_CANONICAL
+
+    if not path:
+        return os.path.realpath(DOCS_DIR)
+
+    # Compute candidate absolute path
+    if os.path.isabs(path):
+        candidate = os.path.realpath(path)
+    else:
+        candidate = os.path.realpath(os.path.join(DOCS_DIR, path))
+
+    # Normalize for comparison (case-insensitive where applicable)
+    candidate_norm = os.path.normcase(os.path.normpath(candidate))
+
+    # Ensure candidate is within docs_root
+    try:
+        common = os.path.commonpath([docs_root, candidate_norm])
+    except ValueError:
+        # Raised on Windows if paths are on different drives
+        raise HTTPException(status_code=403, detail="Access outside docs root is forbidden")
+
+    if common != docs_root:
+        raise HTTPException(status_code=403, detail="Access outside docs root is forbidden")
+
+    return candidate
+
 @app.get("/api/tree")
-def get_tree(path: str = "."):
-    # Security: Ensure path is within allowed bounds? 
-    # For local app, assuming user has access.
-    root = os.path.abspath(path)
+def get_tree(path: Optional[str] = None):
+    """Return directory structure rooted at `path` or the configured docs root."""
+    root = resolve_path(path) if path else DOCS_DIR
+    if not os.path.exists(root):
+        raise HTTPException(status_code=404, detail="Root path not found")
     return get_directory_structure(root)
 
 @app.get("/api/file")
 def read_file(path: str):
-    if not os.path.exists(path):
+    file_path = resolve_path(path)
+    if not os.path.exists(file_path):
         raise HTTPException(status_code=404, detail="File not found")
     try:
-        with open(path, "r", encoding="utf-8") as f:
+        with open(file_path, "r", encoding="utf-8") as f:
             return {"content": f.read()}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
@@ -113,7 +163,10 @@ def read_file(path: str):
 @app.post("/api/file")
 def save_file(file: FileContent):
     try:
-        with open(file.path, "w", encoding="utf-8") as f:
+        file_path = resolve_path(file.path)
+        # Ensure parent dir exists when saving relative paths
+        os.makedirs(os.path.dirname(file_path), exist_ok=True)
+        with open(file_path, "w", encoding="utf-8") as f:
             f.write(file.content)
         return {"status": "success"}
     except Exception as e:
@@ -127,8 +180,7 @@ async def search(q: str):
     if not q or len(q.strip()) < 2:
         return []
     
-    # If DOCS_DIR exists, search there. Otherwise search from current dir.
-    # But for this app, we specifically focus on the docs folder if it exists.
+    # Use configured docs root as the search root (fallback to CWD only if missing)
     search_root = DOCS_DIR if os.path.exists(DOCS_DIR) else os.path.abspath(".")
     return search_markdown_files(search_root, q)
 

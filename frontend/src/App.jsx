@@ -11,6 +11,8 @@ import './index.css';
 
 function App() {
   const [tree, setTree] = useState([]);
+  const [docsRoot, setDocsRoot] = useState(() => localStorage.getItem('docsRoot') || '');
+  const [docsRootInput, setDocsRootInput] = useState(docsRoot);
   const [tabs, setTabs] = useState([]); // [{ name, path, content, isDirty }]
   const [activeTabId, setActiveTabId] = useState(null);
   const [isEditMode, setIsEditMode] = useState(false); // Default to Reader Mode
@@ -18,12 +20,19 @@ function App() {
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false); // Sidebar visibility
 
   useEffect(() => {
+    // Load initial tree for configured docs root
     fetchTree();
   }, []);
 
+  // Re-fetch when docsRoot changes
+  useEffect(() => {
+    fetchTree();
+  }, [docsRoot]);
+
   const fetchTree = async () => {
     try {
-      const res = await axios.get('/api/tree');
+      const params = docsRoot ? { path: docsRoot } : {};
+      const res = await axios.get('/api/tree', { params });
       setTree(res.data);
     } catch (e) {
       console.error("Failed to fetch tree", e);
@@ -31,23 +40,29 @@ function App() {
   };
 
   const openFile = async (fileItem) => {
-    // Check if already open
-    const existing = tabs.find(t => t.path === fileItem.path);
-    if (existing) {
+    // If already open in current state, just activate it
+    if (tabs.find(t => t.path === fileItem.path)) {
       setActiveTabId(fileItem.path);
       return;
     }
 
-    // Fetch content
+    // Fetch content (use params to avoid manual query string assembly)
     try {
-      const res = await axios.get(`/api/file?path=${encodeURIComponent(fileItem.path)}`);
+      const res = await axios.get('/api/file', { params: { path: fileItem.path } });
       const newTab = {
         name: fileItem.name,
         path: fileItem.path,
         content: res.data.content,
         originalContent: res.data.content
       };
-      setTabs([...tabs, newTab]);
+
+      // Functional updater to avoid stale-state/race conditions
+      setTabs(prev => {
+        if (prev.find(t => t.path === fileItem.path)) return prev;
+        return [...prev, newTab];
+      });
+
+      // Activate after scheduling the new tab
       setActiveTabId(fileItem.path);
       setIsEditMode(false); // Default to Reader Mode when opening file
     } catch (e) {
@@ -64,7 +79,7 @@ function App() {
   };
 
   const updateContent = (newContent) => {
-    setTabs(tabs.map(t => {
+    setTabs(prev => prev.map(t => {
       if (t.path === activeTabId) {
         return { ...t, content: newContent };
       }
@@ -77,8 +92,8 @@ function App() {
     if (!tab) return;
     try {
       await axios.post('/api/file', { path: tab.path, content: tab.content });
-      // Update original content to mark as saved
-      setTabs(tabs.map(t => {
+      // Update original content to mark as saved (functional update)
+      setTabs(prev => prev.map(t => {
         if (t.path === activeTabId) {
           return { ...t, originalContent: t.content };
         }
@@ -122,7 +137,27 @@ function App() {
             <p className="text-xs text-gray-400">Professional Documentation Viewer</p>
           </div>
         </div>
-        <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-3">
+                    <div className="hidden sm:flex items-center gap-2">
+                      <input
+                        type="text"
+                        placeholder="Docs root (optional)"
+                        value={docsRootInput}
+                        onChange={(e) => setDocsRootInput(e.target.value)}
+                        className="text-sm rounded px-2 py-1 border bg-white"
+                        style={{ width: 360 }}
+                      />
+                      <button
+                        onClick={() => {
+                          setDocsRoot(docsRootInput.trim());
+                          if (docsRootInput.trim()) localStorage.setItem('docsRoot', docsRootInput.trim());
+                          else localStorage.removeItem('docsRoot');
+                        }}
+                        className="px-3 py-1 bg-slate-700 text-white rounded text-sm"
+                      >
+                        Set Root
+                      </button>
+                    </div>
           {activeTab && (
             <>
               <button
@@ -182,7 +217,9 @@ function App() {
                     onToggleShowAllFiles={() => setShowAllFiles(!showAllFiles)}
                     onSearch={async (query) => {
                       try {
-                        const response = await axios.get(`http://localhost:8000/api/search?q=${encodeURIComponent(query)}`);
+                        const params = { q: query };
+                        if (docsRoot) params.path = docsRoot;
+                        const response = await axios.get('/api/search', { params });
                         return response.data;
                       } catch (error) {
                         console.error("Search API error:", error);
