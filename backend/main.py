@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 import os
 import glob
+import threading
 from typing import List, Optional
 
 app = FastAPI()
@@ -24,6 +25,10 @@ else:
 # Canonical docs root for containment checks (handles Windows case-insensitive paths)
 DOCS_DIR_CANONICAL = os.path.normcase(os.path.realpath(DOCS_DIR))
 
+# Feature flag to enable FTS5-backed search. Set ENABLE_SEARCH=1 (or true) to enable.
+SEARCH_ENABLED = str(os.environ.get("ENABLE_SEARCH", "0")).lower() in ("1", "true", "yes")
+searcher = None
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -31,6 +36,32 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Try to initialize search indexer (optional). This uses `backend/search_index.py` and
+# will silently fall back to the simple file-scan search if FTS5 isn't available.
+if SEARCH_ENABLED:
+    try:
+        try:
+            # When running as a package/module
+            from .search_index import create_index_for_docs_root
+        except Exception:
+            # When running directly from the backend folder
+            from search_index import create_index_for_docs_root
+
+        try:
+            searcher = create_index_for_docs_root(DOCS_DIR)
+            if searcher and searcher.available:
+                # Build the initial index in background
+                t = threading.Thread(target=lambda: searcher.build_index(DOCS_DIR), daemon=True)
+                t.start()
+            else:
+                print("Search indexer not available; falling back to file-scan search.")
+        except Exception as e:
+            print("Failed to start search indexer:", e)
+            searcher = None
+    except Exception as e:
+        print("Could not import search_index module:", e)
+        searcher = None
 
 class FileContent(BaseModel):
     path: str
@@ -168,6 +199,16 @@ def save_file(file: FileContent):
         os.makedirs(os.path.dirname(file_path), exist_ok=True)
         with open(file_path, "w", encoding="utf-8") as f:
             f.write(file.content)
+        # Update indexer if enabled
+        try:
+            if SEARCH_ENABLED and searcher and getattr(searcher, "available", False):
+                try:
+                    searcher.update_file(file_path, os.path.basename(file_path), file.content)
+                except Exception:
+                    # Non-fatal: index update failure shouldn't block save
+                    pass
+        except Exception:
+            pass
         return {"status": "success"}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
@@ -179,8 +220,16 @@ async def search(q: str):
     """
     if not q or len(q.strip()) < 2:
         return []
-    
-    # Use configured docs root as the search root (fallback to CWD only if missing)
+    # If the optional FTS5-based indexer is enabled, prefer it
+    if SEARCH_ENABLED and searcher and getattr(searcher, "available", False):
+        try:
+            results = searcher.search(q)
+            if results:
+                return results
+        except Exception as e:
+            print("Indexed search failed, falling back to file-scan:", e)
+
+    # Fallback: Use configured docs root as the search root (fallback to CWD only if missing)
     search_root = DOCS_DIR if os.path.exists(DOCS_DIR) else os.path.abspath(".")
     return search_markdown_files(search_root, q)
 

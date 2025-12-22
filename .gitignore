@@ -19,3 +19,11 @@ dist-ssr/
 # OS
 .DS_Store
 Thumbs.db
+
+# Search index and runtime artifacts
+.search_index/
+.pids/
+logs/
+
+# Backend virtualenv
+backend/.venv/

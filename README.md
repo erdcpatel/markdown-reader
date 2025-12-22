@@ -96,6 +96,31 @@ Frontend runs on `http://localhost:8080`
 
 **Open your browser**: Navigate to `http://localhost:8080`
 
+### Optional: Full-text search and control scripts
+
+- To enable the FTS5-backed full-text search (recommended for large doc sets) ensure your Python's SQLite has FTS5 enabled. If FTS5 isn't available the backend will automatically fall back to a simple file-scan search.
+
+Start the backend with the search index enabled and point it at your markdown folder:
+
+```bash
+cd backend
+export ENABLE_SEARCH=1
+export MARKDOWN_ROOT=/path/to/markdown/root
+uvicorn main:app --reload --port 8000
+```
+
+The search database will be created under `<MARKDOWN_ROOT>/.search_index/search.db`.
+
+Use the provided control script on macOS or Linux to start/stop/status the backend and frontend (it prefers `backend/.venv/bin/uvicorn` when present):
+
+```bash
+bash scripts/control.sh start:backend
+bash scripts/control.sh status:backend
+bash scripts/control.sh stop:backend
+```
+
+On Windows use `scripts/control.ps1` from PowerShell.
+
 ## 📁 Project Structure
 
 ```
