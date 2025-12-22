@@ -1,0 +1,58 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-primary: #1e1e1e;
+  --bg-secondary: #252526;
+  --bg-tertiary: #333333;
+  --text-primary: #cccccc;
+  --text-header: #ffffff;
+  --accent: #007acc;
+  --border: #3e3e42;
+  --tab-active-bg: #1e1e1e;
+  --tab-inactive-bg: #2d2d2d;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  overflow: hidden;
+  /* App handles scrolling */
+  height: 100vh;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #424242;
+  border-radius: 5px;
+  border: 2px solid var(--bg-primary);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #4f4f4f;
+}
+
+/* Resizable Panels Handle */
+[data-panel-group-direction="horizontal"]>[data-panel-resize-handle-enabled] {
+  width: 2px;
+  background-color: var(--border);
+  transition: background-color 0.2s;
+  cursor: col-resize;
+}
+
+[data-panel-group-direction="horizontal"]>[data-panel-resize-handle-enabled]:hover,
+[data-panel-group-direction="horizontal"]>[data-panel-resize-handle-enabled][data-panel-resize-handle-active] {
+  background-color: var(--accent);
+}
