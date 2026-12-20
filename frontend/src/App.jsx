@@ -855,7 +855,6 @@ function App() {
                   data={tree}
                   activePath={activeTabId}
                   onSelectFile={openFile}
-                  onSearch={handleSearch}
                   onCollapse={() => setIsSidebarCollapsed(true)}
                   searchStatus={searchStatus}
                   onReindex={handleReindex}
