@@ -1,263 +1,136 @@
 # Markdown Reader
 
-A professional, enterprise-grade markdown documentation viewer with live editing, Mermaid diagram support, and a beautiful user interface.
+A modern, local-first Markdown documentation viewer and editor for **Windows & macOS** with multi-folder workspace switching, live BM25-ranked FTS5 search, a `⌘K` Command Palette, file CRUD, auto-sync, Mermaid diagrams, GFM, KaTeX math, Light/Dark mode, and Print/PDF export.
 
-![Markdown Reader](https://img.shields.io/badge/version-2.1.0-blue.svg)
+![Markdown Reader](https://img.shields.io/badge/version-2.3.0-blue.svg)
 ![License](https://img.shields.io/badge/license-MIT-green.svg)
 ![React](https://img.shields.io/badge/React-19.2.0-61DAFB?logo=react)
 ![FastAPI](https://img.shields.io/badge/FastAPI-Latest-009688?logo=fastapi)
 
 ## ✨ Features
 
-### 📖 **Reader Mode (Default)**
-- **Full-width preview** for distraction-free reading
-- Professional typography optimized for documentation
-- Smooth scrolling and navigation
-- Clean, modern design
+- **Multi-Folder Workspaces**: Switch between separate local documentation folders (`~/notes`, `C:\docs`, project repos) right from the header popover (`POST /api/workspace`), saved in `localStorage`.
+- **⌘K Command Palette & Live FTS5 Search**: Instant quick-open (with **Recent** files badge), BM25-ranked SQLite FTS5 full-text search, safe `<mark>` highlighting, heading context, line numbers, prefix matching, and **jump-to-match** pulse highlighting inside opened docs.
+- **Live Auto-Sync (`watchdog` + SSE)**: Automatically updates the FTS5 index, refreshes the sidebar tree, and reloads open read-only tabs when `.md` files are created, edited, renamed, or deleted outside the app (VS Code, Finder, Windows Explorer, `git pull`). Dirty tabs show a warning toast instead of overwriting unsaved work.
+- **Full File Management (CRUD)**: Create new `.md` files or folders, rename inline, and delete with a custom confirmation modal directly from the sidebar.
+- **Rich Markdown Preview**:
+  - **GitHub Flavored Markdown** (`remark-gfm`: tables, task lists, strikethrough, autolinks)
+  - **Syntax Highlighting** (`rehype-highlight`) with language headers and one-click **Copy** buttons
+  - **LaTeX Math** (`remark-math` + `rehype-katex`)
+  - **Mermaid Diagrams** rendered with `securityLevel: 'strict'`, copy-source button, and click-to-fullscreen modal
+  - **Relative `.md` Link Navigation** (cross-platform `/` and `\` safe) & in-page `#anchor` scrolling
+  - **On This Page Table of Contents** with scroll-spy navigation
+  - **Document Meta Strip** with breadcrumb path, word count, reading time, **Copy MD**, and **Print / PDF** (`@media print`)
+  - Safe local relative image serving via `/api/asset`
+- **Split-View Editing & Session Persistence**: Monaco Editor synced with Light/Dark theme, `⌘S` save, dirty-tab dots, **Sonner** toasts, and persisted open tabs / active doc / recent files in `localStorage`.
 
-### ✏️ **Edit Mode (On-Demand)**
-- **Monaco Editor** with syntax highlighting
-- **Live preview** with instant updates
-- **Split-view** for simultaneous editing and preview
-- Auto-save with dirty state indicators
+## ⌨️ Keyboard Shortcuts
 
-### 📊 **Mermaid Diagram Support**
-- Flowcharts, Sequence diagrams, Class diagrams
-- State diagrams, ER diagrams, Gantt charts
-- Pie charts, Git graphs, and more
-- **Click-to-fullscreen** for detailed viewing
-
-### 🖼️ **Image Fullscreen**
-- Click any image to view fullscreen
-- Keyboard shortcuts (ESC to close)
-- Smooth transitions and overlays
-
-### 🎨 **Professional UI/UX**
-- **Collapsible sidebar** for maximum screen space
-- **Tab management** with horizontal scrolling
-- **Markdown-only filtering** in file tree
-- Enterprise-grade design with gradients and shadows
-- Smooth animations throughout
-
-### 🗂️ **Smart Navigation**
-- Nested folder support with expand/collapse
-- Multiple tabs with auto-scroll to active
-- Only shows `.md` files by default
-- Fast file switching
+| Shortcut | Action |
+|----------|--------|
+| `⌘K` / `Ctrl+K` | Open Command Palette / Full-text search |
+| `⌘E` / `Ctrl+E` | Toggle Reader / Edit mode |
+| `⌘S` / `Ctrl+S` | Save current file (in Edit mode) |
+| `↑` / `↓` / `↵` | Navigate & open Command Palette results |
+| `ESC` | Close Command Palette, modals, or fullscreen view |
 
 ## 🚀 Quick Start
 
 ### Prerequisites
 
-- **Python 3.8+**
-- **Node.js 16+** and npm
-- Git (for cloning)
+- **Python 3.13+** (SQLite with FTS5 recommended; automatic fallback if unavailable)
+- **Node.js 18+** and npm
 
-### Installation
+### Client / Production Mode (No Node.js Needed)
 
-1. **Clone the repository**
-   ```bash
-   git clone https://github.com/erdcpatel/markdown-reader.git
-   cd markdown-reader
-   ```
+The prebuilt `frontend/dist/` bundle is committed in the repo, so clients checking out the repository only need **Python 3.13+**:
 
-2. **Backend Setup**
-   ```bash
-   cd backend
-   python -m venv venv
-   source venv/bin/activate  # On Windows: venv\Scripts\activate
-   pip install -r requirements.txt
-   ```
-
-3. **Frontend Setup**
-   ```bash
-   cd ../frontend
-   npm install
-   ```
-
-### Running the Application
-
-You need two terminal windows:
-
-**Terminal 1 - Backend Server:**
 ```bash
 cd backend
-source venv/bin/activate  # On Windows: venv\Scripts\activate
-python main.py
+python3 -m venv .venv
+source .venv/bin/activate  # On Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+uvicorn main:app --host 127.0.0.1 --port 8765
 ```
-Server runs on `http://localhost:8000`
 
-**Terminal 2 - Frontend Dev Server:**
+FastAPI automatically detects and serves `frontend/dist/` at **`http://127.0.0.1:8765`** (no Node.js, `npm install`, or `npm run build` required).
+
+### 1. Backend Setup & Run (Development)
+
+```bash
+cd backend
+python3 -m venv .venv
+source .venv/bin/activate  # On Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+
+# Optionally set your initial docs folder (defaults to backend/docs)
+export MARKDOWN_ROOT=/path/to/markdown/root
+uvicorn main:app --host 127.0.0.1 --port 8765
+```
+
+FTS5 full-text search and the `watchdog` file watcher are **enabled by default** (`ENABLE_SEARCH=1`). The index lives at `<MARKDOWN_ROOT>/.search_index/search.db` (safe to delete anytime; rebuilds automatically). Set `ENABLE_SEARCH=0` to disable indexing and use live file-scan fallback.
+
+### 2. Frontend Setup & Run
+
 ```bash
 cd frontend
+npm install
 npm run dev
 ```
-Frontend runs on `http://localhost:8080`
 
-**Open your browser**: Navigate to `http://localhost:8080`
+Open **`http://localhost:5178`** in your browser.
 
-### Optional: Full-text search and control scripts
+### Control Scripts
 
-- To enable the FTS5-backed full-text search (recommended for large doc sets) ensure your Python's SQLite has FTS5 enabled. If FTS5 isn't available the backend will automatically fall back to a simple file-scan search.
-
-Start the backend with the search index enabled and point it at your markdown folder:
-
-```bash
-cd backend
-export ENABLE_SEARCH=1
-export MARKDOWN_ROOT=/path/to/markdown/root
-uvicorn main:app --reload --port 8000
-```
-
-The search database will be created under `<MARKDOWN_ROOT>/.search_index/search.db`.
-
-Use the provided control script on macOS or Linux to start/stop/status the backend and frontend (it prefers `backend/.venv/bin/uvicorn` when present):
-
-```bash
-bash scripts/control.sh start:backend
-bash scripts/control.sh status:backend
-bash scripts/control.sh stop:backend
-```
-
-On Windows use `scripts/control.ps1` from PowerShell.
+- **macOS / Linux**: `bash scripts/control.sh start:backend` / `start:frontend` / `status:backend` / `stop:backend`
+- **Windows (PowerShell)**: `scripts/control.ps1`
 
 ## 📁 Project Structure
 
-```
+```text
 markdown-reader/
 ├── backend/
-│   ├── main.py              # FastAPI server
-│   ├── requirements.txt     # Python dependencies
-│   ├── docs/               # Sample markdown documentation
-│   │   ├── README.md
-│   │   ├── getting-started/
-│   │   ├── guides/
-│   │   ├── architecture/
-│   │   └── api/
-│   └── venv/               # Python virtual environment (gitignored)
-│
+│   ├── main.py              # FastAPI server (CRUD, workspaces, search, SSE events, assets)
+│   ├── search_index.py      # SQLite FTS5 + BM25 search indexer
+│   ├── watcher.py           # Debounced watchdog file watcher
+│   ├── requirements.txt     # Python dependencies (minimum safe floors)
+│   ├── tests/               # pytest unit tests
+│   └── docs/                # Sample markdown documentation
 ├── frontend/
+│   ├── public/favicon.svg   # Custom Markdown Reader favicon
 │   ├── src/
-│   │   ├── App.jsx         # Main application component
+│   │   ├── App.jsx          # Main workspace, SSE sync, session persistence, workspace switcher
 │   │   ├── components/
-│   │   │   ├── Sidebar.jsx    # File tree navigation
-│   │   │   ├── TabBar.jsx     # Tab management
-│   │   │   ├── Editor.jsx     # Monaco code editor
-│   │   │   └── Preview.jsx    # Markdown preview with Mermaid
-│   │   └── index.css       # Tailwind CSS configuration
+│   │   │   ├── CommandPalette.jsx  # ⌘K quick-open, Recent files & BM25 search modal
+│   │   │   ├── Sidebar.jsx         # File tree, CRUD actions, inline filter & live status footer
+│   │   │   ├── TabBar.jsx          # Multi-tab bar with dirty indicators
+│   │   │   ├── Editor.jsx          # Monaco editor synced with theme & ⌘S save
+│   │   │   ├── Preview.jsx         # GFM, KaTeX, highlighting, Mermaid, relative links & PDF
+│   │   │   └── TableOfContents.jsx # Right-side "On This Page" outline
+│   │   ├── utils/
+│   │   │   ├── highlight.jsx       # Safe React <mark> text highlighter
+│   │   │   └── markdown.js         # Tree flatten, link/asset resolution, slugify & TOC
+│   │   └── index.css               # Tailwind, light/dark typography, pulse & print styles
 │   ├── package.json
-│   ├── vite.config.js
-│   └── node_modules/       # NPM packages (gitignored)
-│
-├── README.md               # This file
-├── LICENSE                 # MIT License
-├── CONTRIBUTING.md         # Contribution guidelines
-└── .gitignore             # Git ignore rules
+│   └── vite.config.js
+└── scripts/
+    ├── control.sh
+    └── control.ps1
 ```
 
-## 🎯 Usage
+## 🔒 Security & Resilience
 
-### Basic Workflow
+- **Path containment**: All file, CRUD, and asset APIs enforce strict containment inside the active workspace via `os.path.realpath`, `os.path.normcase`, and `os.path.commonpath`.
+- **Safe rendering**: `react-markdown` escapes raw HTML by default, search snippets use safe React `<mark>` nodes, and Mermaid renders with `securityLevel: 'strict'`. Invalid Mermaid/KaTeX/Markdown degrades gracefully without crashing the app (`PreviewErrorBoundary`).
+- **CORS**: Restricted to `http://localhost:5178,http://127.0.0.1:5178` by default (override via comma-separated `CORS_ORIGINS`).
 
-1. **Browse Files**: Use the sidebar to navigate your markdown files
-2. **Read Documents**: Files open in Reader Mode (full-width preview)
-3. **Edit Content**: Click "Edit" button to enter split-view mode
-4. **Save Changes**: Click "Save" when ready (asterisk shows unsaved changes)
-5. **View Images**: Click any image or Mermaid diagram for fullscreen view
+## 🧪 Tests & Build
 
-### Keyboard Shortcuts
-
-| Key | Action |
-|-----|--------|
-| `ESC` | Close fullscreen image/diagram |
-| Mouse Wheel | Scroll tabs horizontally |
-
-### Sidebar Features
-
-- **Collapse**: Click X button to hide sidebar for full-width reading
-- **Expand**: Click ☰ menu button to restore sidebar
-- **Filter**: Only markdown files shown by default
-
-### Tab Management
-
-- Open multiple files simultaneously
-- Horizontal scrolling for many tabs
-- Auto-scroll to active tab
-- Close tabs individually
-
-## 🛠️ Technology Stack
-
-### Frontend
-- **React 19.2.0** - UI framework
-- **Vite 7.2.4** - Build tool and dev server
-- **Monaco Editor 4.7.0** - Code editor (VS Code's editor)
-- **Mermaid.js 10.x** - Diagram rendering
-- **React Markdown** - Markdown parsing and rendering
-- **Tailwind CSS 3.x** - Utility-first CSS
-- **Lucide React** - Icon library
-- **React Resizable Panels** - Resizable split views
-
-### Backend
-- **FastAPI** - Modern Python web framework
-- **Uvicorn** - ASGI server
-- **Python 3.8+** - Programming language
-
-## 📸 Screenshots
-
-### Reader Mode with Collapsible Sidebar
-Beautiful, distraction-free reading experience with professional typography.
-
-### Edit Mode with Live Preview
-Split-view editing with Monaco editor and instant preview updates.
-
-### Mermaid Diagrams
-Full support for all Mermaid diagram types with click-to-fullscreen.
-
-### Tab Management
-Smooth horizontal scrolling for managing multiple open documents.
-
-## 🤝 Contributing
-
-We welcome contributions! Please see [CONTRIBUTING.md](CONTRIBUTING.md) for details on:
-- Code of conduct
-- Development workflow
-- Pull request process
-- Coding standards
+```bash
+cd backend && pytest -v
+cd frontend && npm run build
+```
 
 ## 📝 License
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
-## 🐛 Known Issues
-
-- None currently reported
-
-## 🗺️ Roadmap
-
-Future enhancements being considered:
-- [ ] Dark mode toggle
-- [ ] Full-text search across all markdown files
-- [ ] Export to PDF/HTML
-- [ ] Keyboard shortcuts for power users
-- [ ] Recent files quick access
-- [ ] Custom themes
-
-## 💡 Acknowledgments
-
-- Built with [React](https://react.dev/)
-- Powered by [FastAPI](https://fastapi.tiangolo.com/)
-- Diagrams by [Mermaid](https://mermaid.js.org/)
-- Editor by [Monaco Editor](https://microsoft.github.io/monaco-editor/)
-
-## 📧 Contact
-
-- **Repository**: [https://github.com/erdcpatel/markdown-reader](https://github.com/erdcpatel/markdown-reader)
-- **Issues**: [https://github.com/erdcpatel/markdown-reader/issues](https://github.com/erdcpatel/markdown-reader/issues)
-
-## ⭐ Star History
-
-If you find this project useful, please consider giving it a star on GitHub!
-
----
-
-**Made with ❤️ for the documentation community**
+Licensed under the MIT License — see [LICENSE](LICENSE).

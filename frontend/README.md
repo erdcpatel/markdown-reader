@@ -1,16 +1,20 @@
-# React + Vite
+# Markdown Reader Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+React 19 + Vite + Tailwind CSS frontend for **Markdown Reader**.
 
-Currently, two official plugins are available:
+## Scripts
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+```bash
+npm install
+npm run dev      # Dev server on http://localhost:5178 (proxies /api -> 127.0.0.1:8765)
+npm run build    # Production build to dist/
+npm run lint     # ESLint check
+```
 
-## React Compiler
+## Key Features
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+- Global **`⌘K` / `Ctrl+K` Command Palette** for quick-open & BM25 full-text search with safe `<mark>` highlighting, heading badges, and line numbers
+- **Light / Dark theme** persisted in `localStorage` (synced with Mermaid & Monaco)
+- **Rich Markdown Preview**: GFM (`remark-gfm`), KaTeX math (`remark-math` + `rehype-katex`), syntax highlighting (`rehype-highlight`) with copy buttons, strict Mermaid rendering, fullscreen image/diagram modal, and right-side **On This Page** TOC with scroll spy
+- **Split-view Monaco Editor** with `⌘S` / `Ctrl+S` save and dirty-tab indicators
+- **Sonner** toast notifications
