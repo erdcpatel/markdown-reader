@@ -15,7 +15,74 @@ import {
   BookOpen,
   ChevronRight,
   Printer,
+  AlertTriangle,
+  HelpCircle,
+  MinusCircle,
+  Info,
+  Lightbulb,
+  AlertCircle,
+  ShieldAlert,
 } from 'lucide-react';
+
+const EXTENDED_TASK_MARKERS = {
+  '!': {
+    Icon: AlertTriangle,
+    className: 'text-amber-500 dark:text-amber-400',
+    title: 'Important',
+    strike: false,
+  },
+  '?': {
+    Icon: HelpCircle,
+    className: 'text-blue-500 dark:text-blue-400',
+    title: 'Question / needs review',
+    strike: false,
+  },
+  '/': {
+    Icon: Clock,
+    className: 'text-amber-500 dark:text-amber-400',
+    title: 'In progress',
+    strike: false,
+  },
+  '-': {
+    Icon: MinusCircle,
+    className: 'text-slate-400 dark:text-slate-500',
+    title: 'Cancelled / skipped',
+    strike: true,
+  },
+};
+
+const CALLOUT_STYLES = {
+  NOTE: {
+    Icon: Info,
+    label: 'Note',
+    box: 'border-l-blue-500 bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/70 dark:border-blue-900/60',
+    title: 'text-blue-700 dark:text-blue-300',
+  },
+  TIP: {
+    Icon: Lightbulb,
+    label: 'Tip',
+    box: 'border-l-emerald-500 bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-900/60',
+    title: 'text-emerald-700 dark:text-emerald-300',
+  },
+  IMPORTANT: {
+    Icon: AlertCircle,
+    label: 'Important',
+    box: 'border-l-violet-500 bg-violet-50/70 dark:bg-violet-950/30 border border-violet-200/70 dark:border-violet-900/60',
+    title: 'text-violet-700 dark:text-violet-300',
+  },
+  WARNING: {
+    Icon: AlertTriangle,
+    label: 'Warning',
+    box: 'border-l-amber-500 bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-900/60',
+    title: 'text-amber-700 dark:text-amber-300',
+  },
+  CAUTION: {
+    Icon: ShieldAlert,
+    label: 'Caution',
+    box: 'border-l-red-500 bg-red-50/70 dark:bg-red-950/30 border border-red-200/70 dark:border-red-900/60',
+    title: 'text-red-700 dark:text-red-300',
+  },
+};
 import {
   extractHeadings,
   resolveImageSrc,
@@ -493,6 +560,81 @@ export default function Preview({
           </button>
         </span>
       );
+    },
+    li({ children, className, ...props }) {
+      const childArray = React.Children.toArray(children);
+      if (childArray.length > 0 && typeof childArray[0] === 'string') {
+        const match = /^\[([!?/\-])\]\s+([\s\S]*)$/.exec(childArray[0]);
+        if (match) {
+          const marker = EXTENDED_TASK_MARKERS[match[1]];
+          const { Icon } = marker;
+          const restFirst = match[2];
+          const remaining = [restFirst, ...childArray.slice(1)];
+          return (
+            <li
+              className={`!list-none -ml-5 flex items-start gap-2 ${
+                marker.strike ? 'line-through text-slate-400 dark:text-slate-500' : ''
+              } ${className || ''}`}
+              {...props}
+            >
+              <Icon
+                size={15}
+                className={`mt-1 shrink-0 ${marker.className}`}
+                title={marker.title}
+                aria-label={marker.title}
+              />
+              <span className="flex-1 min-w-0">{remaining}</span>
+            </li>
+          );
+        }
+      }
+      return (
+        <li className={className} {...props}>
+          {children}
+        </li>
+      );
+    },
+    blockquote({ children, ...props }) {
+      const childArray = React.Children.toArray(children);
+      const firstParaIdx = childArray.findIndex(
+        (c) => React.isValidElement(c) && c.props?.children != null
+      );
+      const firstPara = firstParaIdx >= 0 ? childArray[firstParaIdx] : null;
+      if (firstPara) {
+        const paraChildren = React.Children.toArray(firstPara.props.children);
+        const firstText = paraChildren[0];
+        if (typeof firstText === 'string') {
+          const match = /^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\][ \t]*\n?([\s\S]*)$/i.exec(firstText);
+          if (match) {
+            const type = match[1].toUpperCase();
+            const style = CALLOUT_STYLES[type];
+            const { Icon } = style;
+            const afterTag = match[2];
+            const newParaChildren = afterTag
+              ? [afterTag, ...paraChildren.slice(1)]
+              : paraChildren.slice(1);
+            const hasBodyInFirstPara = newParaChildren.length > 0;
+            const restBlocks = childArray.slice(firstParaIdx + 1);
+
+            return (
+              <div
+                className={`my-5 rounded-xl border-l-4 px-4 py-3 text-sm not-italic ${style.box}`}
+                role="note"
+              >
+                <div className={`flex items-center gap-2 font-semibold text-xs uppercase tracking-wide mb-1.5 ${style.title}`}>
+                  <Icon size={14} className="shrink-0" />
+                  <span>{style.label}</span>
+                </div>
+                <div className="text-slate-700 dark:text-slate-200 [&>p:last-child]:mb-0">
+                  {hasBodyInFirstPara && <p className="mb-2">{newParaChildren}</p>}
+                  {restBlocks}
+                </div>
+              </div>
+            );
+          }
+        }
+      }
+      return <blockquote {...props}>{children}</blockquote>;
     },
   };
 
