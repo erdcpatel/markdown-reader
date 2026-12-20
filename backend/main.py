@@ -186,15 +186,16 @@ def get_directory_structure(rootdir: str) -> List[dict]:
 
             if entry.is_dir():
                 children = get_directory_structure(entry.path)
-                structure.append(
-                    {
-                        "name": entry.name,
-                        "path": entry.path,
-                        "relative_path": os.path.relpath(entry.path, os.path.realpath(DOCS_DIR)),
-                        "type": "directory",
-                        "children": children,
-                    }
-                )
+                if children:
+                    structure.append(
+                        {
+                            "name": entry.name,
+                            "path": entry.path,
+                            "relative_path": os.path.relpath(entry.path, os.path.realpath(DOCS_DIR)),
+                            "type": "directory",
+                            "children": children,
+                        }
+                    )
             elif entry.name.lower().endswith(".md"):
                 structure.append(
                     {
