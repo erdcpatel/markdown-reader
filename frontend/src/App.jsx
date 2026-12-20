@@ -6,7 +6,6 @@ import {
   Edit3,
   Eye,
   Save,
-  BookMarked,
   PanelLeftOpen,
   Search,
   Sun,
@@ -608,9 +607,11 @@ function App() {
               <PanelLeftOpen size={18} />
             </button>
           )}
-          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center shadow-sm shrink-0">
-            <BookMarked className="text-white" size={16} />
-          </div>
+          <img
+            src="/favicon.svg"
+            alt="Markdown Reader"
+            className="w-8 h-8 rounded-lg shadow-sm shrink-0"
+          />
           <div className="hidden sm:block leading-tight">
             <h1 className="font-semibold text-sm text-slate-900 dark:text-slate-100 tracking-tight">
               Markdown Reader
@@ -917,9 +918,11 @@ function App() {
               ) : (
                 <div className="flex-1 flex items-center justify-center p-8 bg-gradient-to-b from-slate-50/70 to-white dark:from-slate-950 dark:to-slate-900/60">
                   <div className="max-w-lg w-full text-center">
-                    <div className="w-14 h-14 mx-auto mb-5 rounded-2xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-blue-500/20">
-                      <BookMarked className="text-white" size={26} />
-                    </div>
+                    <img
+                      src="/favicon.svg"
+                      alt="Markdown Reader"
+                      className="w-14 h-14 mx-auto mb-5 rounded-2xl shadow-lg shadow-indigo-500/20"
+                    />
                     <h2 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100 mb-2">
                       Markdown Reader
                     </h2>
