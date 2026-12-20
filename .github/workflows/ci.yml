@@ -31,7 +31,7 @@ jobs:
         run: python -m py_compile main.py search_index.py watcher.py
 
       - name: Run pytest
-        run: pytest -v
+        run: python -m pytest -v
 
   frontend:
     name: Frontend (Vite 8 + Tailwind 4)
