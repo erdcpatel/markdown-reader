@@ -124,40 +124,59 @@ const CodeBlock = ({ language, rawCode, children }) => {
 const MermaidBlock = ({ code, isDark, onImageClick }) => {
   const ref = useRef(null);
   const [svg, setSvg] = useState('');
+  const [error, setError] = useState(null);
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
-    if (!code) return;
+    const trimmed = (code || '').trim();
+    if (!trimmed) {
+      setSvg('');
+      setError('Empty Mermaid diagram block.');
+      return;
+    }
+
     let cancelled = false;
+    const id = 'mermaid-' + Math.random().toString(36).slice(2, 11);
+
+    const cleanupMermaidTemp = () => {
+      document.getElementById(`d${id}`)?.remove();
+      document.getElementById(id)?.remove();
+    };
 
     mermaid.initialize({
       startOnLoad: false,
+      suppressErrorRendering: true,
       theme: isDark ? 'dark' : 'default',
       securityLevel: 'strict',
       fontFamily: 'Inter, system-ui, -apple-system, sans-serif',
     });
 
-    const id = 'mermaid-' + Math.random().toString(36).slice(2, 11);
     mermaid
-      .render(id, code)
+      .render(id, trimmed)
       .then(({ svg: rendered }) => {
-        if (!cancelled) setSvg(rendered);
+        cleanupMermaidTemp();
+        if (!cancelled) {
+          setSvg(rendered);
+          setError(null);
+        }
       })
       .catch((e) => {
-        console.error('Mermaid error:', e);
+        cleanupMermaidTemp();
         if (!cancelled) {
-          setSvg(
-            `<div style="color:#ef4444;padding:16px;font-size:13px;">Failed to render Mermaid diagram</div>`
-          );
+          setSvg('');
+          const msg = e?.message || String(e) || 'Invalid Mermaid syntax';
+          setError(msg.split('\n')[0].slice(0, 220));
         }
       });
 
     return () => {
       cancelled = true;
+      cleanupMermaidTemp();
     };
   }, [code, isDark]);
 
   const handleFullscreen = () => {
+    if (error) return;
     const svgElement = ref.current?.querySelector('svg');
     if (!svgElement) return;
     const serializer = new XMLSerializer();
@@ -177,6 +196,35 @@ const MermaidBlock = ({ code, isDark, onImageClick }) => {
       // Ignore
     }
   };
+
+  if (error) {
+    return (
+      <div className="my-5 rounded-xl border border-amber-300 dark:border-amber-800/80 bg-amber-50/70 dark:bg-amber-950/30 overflow-hidden">
+        <div className="flex items-center justify-between px-4 py-2 border-b border-amber-200 dark:border-amber-800/60 text-xs">
+          <span className="font-semibold text-amber-800 dark:text-amber-300">
+            Mermaid syntax error
+          </span>
+          <button
+            type="button"
+            onClick={handleCopySource}
+            className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-300 hover:underline"
+            aria-label="Copy diagram source"
+          >
+            {copied ? <Check size={12} /> : <Copy size={12} />}
+            {copied ? 'Copied' : 'Copy source'}
+          </button>
+        </div>
+        <div className="px-4 py-2 text-xs text-amber-900/90 dark:text-amber-200/90 font-mono">
+          {error}
+        </div>
+        {code?.trim() && (
+          <pre className="!m-0 !rounded-none !border-0 !border-t !border-amber-200/80 dark:!border-amber-800/60 !text-xs">
+            <code>{code}</code>
+          </pre>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="mermaid-diagram my-6 p-5 bg-slate-50 dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 hover:shadow-md transition-all group relative">
@@ -366,7 +414,8 @@ export default function Preview({
     h2: makeHeadingComponent('h2'),
     h3: makeHeadingComponent('h3'),
     pre({ children }) {
-      const child = React.Children.only(children);
+      const childArray = React.Children.toArray(children);
+      const child = childArray[0];
       if (React.isValidElement(child)) {
         const className = child.props?.className || '';
         const match = /language-([\w-]+)/.exec(className);
@@ -374,6 +423,7 @@ export default function Preview({
         const rawCode = extractTextFromChildren(child.props?.children).replace(/\n$/, '');
 
         const looksLikeMermaid =
+          !language &&
           /^(graph |flowchart |sequenceDiagram|classDiagram|stateDiagram|erDiagram|gantt|pie |gitGraph)/.test(
             rawCode.trim()
           );
@@ -425,7 +475,7 @@ export default function Preview({
     img({ src, alt, ...props }) {
       const resolvedSrc = resolveImageSrc(src, metadata?.relative_path || '');
       return (
-        <div className="relative inline-block group my-4">
+        <span className="relative inline-block group my-4">
           <img
             src={resolvedSrc}
             alt={alt}
@@ -441,7 +491,7 @@ export default function Preview({
           >
             <Maximize2 size={14} />
           </button>
-        </div>
+        </span>
       );
     },
   };
@@ -516,7 +566,7 @@ export default function Preview({
             <PreviewErrorBoundary resetKey={metadata?.path || content?.slice(0, 64)}>
               <ReactMarkdown
                 remarkPlugins={[remarkGfm, remarkMath]}
-                rehypePlugins={[rehypeHighlight, rehypeKatex]}
+                rehypePlugins={[rehypeHighlight, [rehypeKatex, { throwOnError: false, strict: false }]]}
                 components={components}
               >
                 {content}
