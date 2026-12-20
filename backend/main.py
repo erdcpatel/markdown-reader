@@ -1,8 +1,10 @@
 import asyncio
 import json
 import os
+import platform
 import re
 import shutil
+import subprocess
 import threading
 import time
 from typing import List, Optional
@@ -281,6 +283,17 @@ def switch_workspace(req: WorkspaceRequest):
     if not os.path.isdir(candidate):
         raise HTTPException(status_code=400, detail="Path is not a directory")
 
+    # Verify read permission before switching (catches macOS TCC blocks on ~/Downloads, ~/Documents, etc.)
+    try:
+        with os.scandir(candidate):
+            pass
+    except PermissionError:
+        detail = (
+            f"Permission denied accessing '{candidate}'. "
+            "On macOS, grant access to your terminal app in System Settings → Privacy & Security → Files and Folders."
+        )
+        raise HTTPException(status_code=403, detail=detail)
+
     # Stop previous watcher cleanly
     if watcher:
         try:
@@ -328,6 +341,56 @@ def switch_workspace(req: WorkspaceRequest):
         "fts5_available": bool(searcher and getattr(searcher, "available", False)),
         "watcher_active": bool(watcher and watcher.active),
     }
+
+
+def _open_native_folder_picker() -> Optional[str]:
+    """Open native OS folder dialog (Finder on macOS, Explorer on Windows)."""
+    system = platform.system()
+    if system == "Darwin":
+        script = 'POSIX path of (choose folder with prompt "Select Markdown Docs Folder")'
+        res = subprocess.run(["osascript", "-e", script], capture_output=True, text=True, check=False)
+        if res.returncode != 0:
+            return None
+        return res.stdout.strip() or None
+    if system == "Windows":
+        ps_script = (
+            "Add-Type -AssemblyName System.Windows.Forms; "
+            "$d = New-Object System.Windows.Forms.FolderBrowserDialog; "
+            "$d.Description = 'Select Markdown Docs Folder'; "
+            "if ($d.ShowDialog() -eq 'OK') { Write-Output $d.SelectedPath }"
+        )
+        res = subprocess.run(
+            ["powershell", "-NoProfile", "-Command", ps_script],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if res.returncode != 0:
+            return None
+        return res.stdout.strip() or None
+    if shutil.which("zenity"):
+        res = subprocess.run(
+            ["zenity", "--file-selection", "--directory", "--title=Select Markdown Docs Folder"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if res.returncode != 0:
+            return None
+        return res.stdout.strip() or None
+    raise HTTPException(
+        status_code=501,
+        detail="Native folder picker is unavailable on this OS. Please enter the folder path manually.",
+    )
+
+
+@app.post("/api/workspace/pick")
+def pick_workspace_folder():
+    """Launch the native OS folder browser and return the chosen path."""
+    selected = _open_native_folder_picker()
+    if not selected:
+        return {"status": "cancelled", "path": None}
+    return {"status": "selected", "path": selected}
 
 
 @app.post("/api/reindex")

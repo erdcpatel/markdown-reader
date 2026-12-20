@@ -13,6 +13,7 @@ import {
   Moon,
   FolderCog,
   Folder,
+  FolderOpen,
   X,
   Check,
   Sparkles,
@@ -50,6 +51,7 @@ function App() {
   const [docsRootInput, setDocsRootInput] = useState('');
   const [workspaces, setWorkspaces] = useState(() => loadJson(STORAGE_KEYS.workspaces, []));
   const [showRootPopover, setShowRootPopover] = useState(false);
+  const [isPickingFolder, setIsPickingFolder] = useState(false);
   const [tabs, setTabs] = useState([]);
   const [activeTabId, setActiveTabId] = useState(null);
   const [recentFiles, setRecentFiles] = useState(() => loadJson(STORAGE_KEYS.recentFiles, []));
@@ -523,6 +525,20 @@ function App() {
     [fetchTree, fetchStatus]
   );
 
+  const handlePickWorkspace = useCallback(async () => {
+    setIsPickingFolder(true);
+    try {
+      const res = await axios.post('/api/workspace/pick');
+      if (res.data?.status === 'selected' && res.data?.path) {
+        await switchWorkspace(res.data.path);
+      }
+    } catch (e) {
+      toast.error(e.response?.data?.detail || 'Could not open folder picker');
+    } finally {
+      setIsPickingFolder(false);
+    }
+  }, [switchWorkspace]);
+
   const removeWorkspace = (folderPath) => {
     setWorkspaces((prev) => {
       const next = prev.filter((w) => w !== folderPath);
@@ -607,9 +623,21 @@ function App() {
             </button>
             {showRootPopover && (
               <div className="absolute right-0 mt-2 w-96 p-3.5 bg-white dark:bg-slate-900 rounded-xl shadow-xl border border-slate-200 dark:border-slate-700 z-40">
-                <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">
-                  Switch Workspace Folder
-                </label>
+                <div className="flex items-center justify-between mb-2">
+                  <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    Switch Workspace Folder
+                  </label>
+                  <button
+                    type="button"
+                    onClick={handlePickWorkspace}
+                    disabled={isPickingFolder}
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors disabled:opacity-50"
+                    title="Open Finder / Explorer folder picker"
+                  >
+                    <FolderOpen size={12} />
+                    {isPickingFolder ? 'Opening...' : 'Browse...'}
+                  </button>
+                </div>
                 <div className="flex gap-1.5">
                   <input
                     type="text"
