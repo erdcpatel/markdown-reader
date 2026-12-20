@@ -25,8 +25,8 @@ function Start-Backend {
         }
     }
     Write-Output "Starting backend..."
-    $env:MARKDOWN_ROOT = $env:MARKDOWN_ROOT -or $Root
-    $startInfo = "cd `"$Root\backend`"; uvicorn main:app --host 127.0.0.1 --port 8000"
+    if (-not $env:MARKDOWN_ROOT) { $env:MARKDOWN_ROOT = $Root }
+    $startInfo = "cd `"$Root\backend`"; uvicorn main:app --host 127.0.0.1 --port 8765"
     $proc = Start-Process -FilePath powershell -ArgumentList '-NoProfile','-Command',$startInfo -PassThru -WindowStyle Hidden
     $proc.Id | Out-File -FilePath $BackendPidFile -Encoding ascii
     Write-Output "Backend started (pid $($proc.Id))."

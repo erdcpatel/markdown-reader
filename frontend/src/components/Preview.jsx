@@ -1,309 +1,546 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
+import remarkMath from 'remark-math';
+import rehypeHighlight from 'rehype-highlight';
+import rehypeKatex from 'rehype-katex';
+import 'katex/dist/katex.min.css';
 import mermaid from 'mermaid';
-import { X, Maximize2 } from 'lucide-react';
+import {
+  X,
+  Maximize2,
+  Copy,
+  Check,
+  Clock,
+  BookOpen,
+  ChevronRight,
+  Printer,
+} from 'lucide-react';
+import {
+  extractHeadings,
+  resolveImageSrc,
+  resolveMarkdownLink,
+  slugifyHeading,
+} from '../utils/markdown';
+import TableOfContents from './TableOfContents';
 
-mermaid.initialize({
-    startOnLoad: false,
-    theme: 'default',
-    securityLevel: 'loose',
-    fontFamily: 'Inter, system-ui, -apple-system, sans-serif',
-});
+class PreviewErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false, error: null };
+  }
 
-// Image Fullscreen Modal
-const ImageModal = ({ src, alt, onClose }) => {
-    useEffect(() => {
-        const handleEscape = (e) => {
-            if (e.key === 'Escape') onClose();
-        };
-        document.addEventListener('keydown', handleEscape);
-        return () => document.removeEventListener('keydown', handleEscape);
-    }, [onClose]);
+  static getDerivedStateFromError(error) {
+    return { hasError: true, error };
+  }
 
-    return (
-        <div
-            className="fixed inset-0 bg-black bg-opacity-90 z-50 flex items-center justify-center p-4"
-            onClick={onClose}
-        >
-            <button
-                onClick={onClose}
-                className="absolute top-4 right-4 p-2 bg-white bg-opacity-20 hover:bg-opacity-30 rounded-full text-white transition-all"
-            >
-                <X size={24} />
-            </button>
-            <img
-                src={src}
-                alt={alt}
-                className="max-w-full max-h-full object-contain"
-                onClick={(e) => e.stopPropagation()}
-            />
-        </div>
-    );
-};
+  componentDidCatch(error, info) {
+    console.error('Preview render error:', error, info);
+  }
 
-const MermaidBlock = ({ code, onImageClick }) => {
-    const ref = useRef(null);
-    const [svg, setSvg] = useState('');
-
-    useEffect(() => {
-        if (code && ref.current) {
-            const id = 'mermaid-' + Math.random().toString(36).substr(2, 9);
-            mermaid.render(id, code)
-                .then(({ svg }) => setSvg(svg))
-                .catch((e) => {
-                    console.error("Mermaid error:", e);
-                    setSvg(`<div style="color:red; padding: 20px; background: #fee; border-radius: 4px;">Failed to render diagram</div>`);
-                });
-        }
-    }, [code]);
-
-    const handleClick = () => {
-        // Convert SVG to data URL for fullscreen viewing
-        if (ref.current) {
-            const svgElement = ref.current.querySelector('svg');
-            if (svgElement) {
-                const serializer = new XMLSerializer();
-                const svgString = serializer.serializeToString(svgElement);
-                const svgDataUrl = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svgString)));
-                onImageClick({ src: svgDataUrl, alt: 'Mermaid Diagram' });
-            }
-        }
-    };
-
-    return (
-        <div className="mermaid-diagram my-6 p-4 bg-slate-50 rounded-lg border border-slate-200 cursor-pointer hover:shadow-lg transition-all group relative">
-            <div
-                className="w-full h-full"
-                ref={ref}
-                dangerouslySetInnerHTML={{ __html: svg }}
-                onClick={handleClick}
-            />
-            <div className="absolute top-2 right-2 p-2 bg-black bg-opacity-50 hover:bg-opacity-70 rounded-lg text-white opacity-0 group-hover:opacity-100 transition-all pointer-events-none">
-                <Maximize2 size={16} />
-            </div>
-        </div>
-    );
-};
-
-export default function Preview({ content }) {
-    const [fullscreenImage, setFullscreenImage] = useState(null);
-
-    // Simple Error Boundary to avoid blank screen when markdown rendering throws
-    class PreviewErrorBoundary extends React.Component {
-        constructor(props) {
-            super(props);
-            this.state = { hasError: false, error: null };
-        }
-
-        static getDerivedStateFromError(error) {
-            return { hasError: true, error };
-        }
-
-        componentDidCatch(error, info) {
-            console.error('Preview render error:', error, info);
-        }
-
-        render() {
-            if (this.state.hasError) {
-                return (
-                    <div className="p-6 bg-red-50 rounded border border-red-200 text-red-700">
-                        <h3 className="font-semibold mb-2">Failed to render preview</h3>
-                        <pre className="whitespace-pre-wrap text-sm">{String(this.state.error)}</pre>
-                    </div>
-                );
-            }
-            return this.props.children;
-        }
+  componentDidUpdate(prevProps) {
+    if (prevProps.resetKey !== this.props.resetKey && this.state.hasError) {
+      this.setState({ hasError: false, error: null });
     }
+  }
 
-    const components = {
-        code({ node, inline, className, children, ...props }) {
-            const match = /language-(\w+)/.exec(className || '');
-            const isMermaid = match && match[1] === 'mermaid';
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="p-6 bg-red-50 dark:bg-red-950/40 rounded-xl border border-red-200 dark:border-red-900 text-red-700 dark:text-red-300">
+          <h3 className="font-semibold mb-2">Failed to render preview</h3>
+          <pre className="whitespace-pre-wrap text-xs font-mono">{String(this.state.error)}</pre>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 
-            const text = String(children).trim();
-            const looksLikeMermaid =
-                text.startsWith('graph ') ||
-                text.startsWith('flowchart ') ||
-                text.startsWith('sequenceDiagram') ||
-                text.startsWith('classDiagram') ||
-                text.startsWith('stateDiagram') ||
-                text.startsWith('erDiagram') ||
-                text.startsWith('gantt') ||
-                text.startsWith('pie ') ||
-                text.startsWith('gitGraph');
+const ImageModal = ({ src, alt, onClose }) => {
+  useEffect(() => {
+    const handleEscape = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', handleEscape);
+    return () => document.removeEventListener('keydown', handleEscape);
+  }, [onClose]);
 
-            if (!inline && (isMermaid || looksLikeMermaid)) {
-                return <MermaidBlock code={text} onImageClick={setFullscreenImage} />;
-            }
+  return (
+    <div
+      className="fixed inset-0 bg-slate-950/90 backdrop-blur-sm z-50 flex items-center justify-center p-6"
+      onClick={onClose}
+    >
+      <button
+        onClick={onClose}
+        className="absolute top-5 right-5 p-2.5 bg-white/10 hover:bg-white/20 rounded-full text-white transition-colors"
+        aria-label="Close fullscreen preview"
+      >
+        <X size={20} />
+      </button>
+      <img
+        src={src}
+        alt={alt}
+        className="max-w-full max-h-full object-contain rounded-lg shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      />
+    </div>
+  );
+};
 
-            return (
-                <code className={className} {...props}>
-                    {children}
-                </code>
-            );
-        },
-        img({ src, alt, ...props }) {
-            return (
-                <div className="relative inline-block group my-4">
-                    <img
-                        src={src}
-                        alt={alt}
-                        className="max-w-full h-auto rounded-lg border border-gray-200 cursor-pointer transition-all hover:shadow-lg"
-                        onClick={() => setFullscreenImage({ src, alt })}
-                        {...props}
-                    />
-                    <button
-                        onClick={() => setFullscreenImage({ src, alt })}
-                        className="absolute top-2 right-2 p-2 bg-black bg-opacity-50 hover:bg-opacity-70 rounded-lg text-white opacity-0 group-hover:opacity-100 transition-all"
-                        title="View fullscreen"
-                    >
-                        <Maximize2 size={16} />
-                    </button>
-                </div>
-            );
+const CodeBlock = ({ language, rawCode, children }) => {
+  const [copied, setCopied] = useState(false);
+
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(rawCode);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      // Clipboard unavailable
+    }
+  };
+
+  return (
+    <div className="my-5 rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-900 shadow-sm">
+      <div className="flex items-center justify-between px-4 py-2 bg-slate-800/80 border-b border-slate-700/80 text-xs">
+        <span className="font-mono text-slate-300 lowercase">
+          {language || 'text'}
+        </span>
+        <button
+          type="button"
+          onClick={handleCopy}
+          className="inline-flex items-center gap-1.5 text-slate-400 hover:text-white transition-colors"
+        >
+          {copied ? <Check size={13} className="text-emerald-400" /> : <Copy size={13} />}
+          {copied ? 'Copied' : 'Copy'}
+        </button>
+      </div>
+      <pre className="!border-0 !rounded-none !m-0">{children}</pre>
+    </div>
+  );
+};
+
+const MermaidBlock = ({ code, isDark, onImageClick }) => {
+  const ref = useRef(null);
+  const [svg, setSvg] = useState('');
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    if (!code) return;
+    let cancelled = false;
+
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: isDark ? 'dark' : 'default',
+      securityLevel: 'strict',
+      fontFamily: 'Inter, system-ui, -apple-system, sans-serif',
+    });
+
+    const id = 'mermaid-' + Math.random().toString(36).slice(2, 11);
+    mermaid
+      .render(id, code)
+      .then(({ svg: rendered }) => {
+        if (!cancelled) setSvg(rendered);
+      })
+      .catch((e) => {
+        console.error('Mermaid error:', e);
+        if (!cancelled) {
+          setSvg(
+            `<div style="color:#ef4444;padding:16px;font-size:13px;">Failed to render Mermaid diagram</div>`
+          );
         }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [code, isDark]);
+
+  const handleFullscreen = () => {
+    const svgElement = ref.current?.querySelector('svg');
+    if (!svgElement) return;
+    const serializer = new XMLSerializer();
+    const svgString = serializer.serializeToString(svgElement);
+    const svgDataUrl =
+      'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svgString)));
+    onImageClick({ src: svgDataUrl, alt: 'Mermaid Diagram' });
+  };
+
+  const handleCopySource = async (e) => {
+    e.stopPropagation();
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      // Ignore
+    }
+  };
+
+  return (
+    <div className="mermaid-diagram my-6 p-5 bg-slate-50 dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 hover:shadow-md transition-all group relative">
+      <div
+        className="w-full overflow-x-auto cursor-pointer"
+        ref={ref}
+        dangerouslySetInnerHTML={{ __html: svg }}
+        onClick={handleFullscreen}
+      />
+      <div className="absolute top-3 right-3 flex items-center gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
+        <button
+          type="button"
+          onClick={handleCopySource}
+          className="p-1.5 bg-white/90 dark:bg-slate-800/90 hover:bg-white dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-600 dark:text-slate-300 shadow-sm"
+          title="Copy diagram source"
+          aria-label="Copy diagram source"
+        >
+          {copied ? <Check size={14} className="text-emerald-500" /> : <Copy size={14} />}
+        </button>
+        <button
+          type="button"
+          onClick={handleFullscreen}
+          className="p-1.5 bg-white/90 dark:bg-slate-800/90 hover:bg-white dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-600 dark:text-slate-300 shadow-sm"
+          title="View fullscreen"
+          aria-label="View diagram fullscreen"
+        >
+          <Maximize2 size={14} />
+        </button>
+      </div>
+    </div>
+  );
+};
+
+function extractTextFromChildren(children) {
+  if (typeof children === 'string' || typeof children === 'number') {
+    return String(children);
+  }
+  if (Array.isArray(children)) {
+    return children.map(extractTextFromChildren).join('');
+  }
+  if (React.isValidElement(children) && children.props?.children) {
+    return extractTextFromChildren(children.props.children);
+  }
+  return '';
+}
+
+export default function Preview({
+  content,
+  metadata = null,
+  isDark = false,
+  showToc = true,
+  searchMatch = null,
+  onClearSearchMatch = null,
+  onOpenRelativeFile = null,
+}) {
+  const [fullscreenImage, setFullscreenImage] = useState(null);
+  const [activeHeadingId, setActiveHeadingId] = useState(null);
+  const [copiedMd, setCopiedMd] = useState(false);
+  const scrollRef = useRef(null);
+  const articleRef = useRef(null);
+
+  const headings = useMemo(() => extractHeadings(content), [content]);
+
+  // Jump-to-match & briefly pulse the matching block when opened from search
+  useEffect(() => {
+    if (!searchMatch || !articleRef.current) return;
+
+    let bestEl = null;
+    const findAndScroll = (applyHighlight) => {
+      const container = articleRef.current;
+      if (!container) return;
+
+      if (!bestEl || !container.contains(bestEl)) {
+        const terms = (searchMatch.highlights || []).map((t) => t.toLowerCase()).filter(Boolean);
+        const headingSlug = searchMatch.heading ? slugifyHeading(searchMatch.heading) : null;
+        const candidates = container.querySelectorAll('h1, h2, h3, h4, p, li, blockquote, td, pre');
+
+        if (terms.length > 0) {
+          for (const el of candidates) {
+            const text = (el.textContent || '').toLowerCase();
+            if (terms.every((t) => text.includes(t))) {
+              bestEl = el;
+              break;
+            }
+          }
+          if (!bestEl) {
+            for (const el of candidates) {
+              const text = (el.textContent || '').toLowerCase();
+              if (terms.some((t) => text.includes(t))) {
+                bestEl = el;
+                break;
+              }
+            }
+          }
+        }
+
+        if (!bestEl && headingSlug) {
+          bestEl = container.querySelector(`#${CSS.escape(headingSlug)}`);
+        }
+      }
+
+      if (bestEl) {
+        bestEl.scrollIntoView({ behavior: applyHighlight ? 'smooth' : 'auto', block: 'center' });
+        if (applyHighlight) {
+          bestEl.classList.remove('search-match-highlight');
+          void bestEl.offsetWidth;
+          bestEl.classList.add('search-match-highlight');
+        }
+      }
     };
 
-    return (
-        <div className="h-full w-full px-12 py-8 overflow-auto bg-white markdown-body">
-            <div className="max-w-4xl mx-auto">
-                <PreviewErrorBoundary>
-                    <ReactMarkdown components={components}>
-                        {content}
-                    </ReactMarkdown>
-                </PreviewErrorBoundary>
-            </div>
+    const timer1 = setTimeout(() => findAndScroll(true), 120);
+    // Re-center once async Mermaid SVGs finish expanding
+    const timer2 = setTimeout(() => {
+      findAndScroll(false);
+      if (onClearSearchMatch) onClearSearchMatch();
+    }, 520);
 
-            {fullscreenImage && (
-                <ImageModal
-                    src={fullscreenImage.src}
-                    alt={fullscreenImage.alt}
-                    onClose={() => setFullscreenImage(null)}
-                />
-            )}
+    return () => {
+      clearTimeout(timer1);
+      clearTimeout(timer2);
+    };
+  }, [searchMatch, content, onClearSearchMatch]);
 
-            <style>{`
-        .markdown-body { 
-            font-family: Inter, system-ui, -apple-system, sans-serif; 
-            color: #1e293b;
-            line-height: 1.7;
+  const handleCopyMarkdown = async () => {
+    try {
+      await navigator.clipboard.writeText(content || '');
+      setCopiedMd(true);
+      setTimeout(() => setCopiedMd(false), 1800);
+    } catch {
+      // Clipboard unavailable
+    }
+  };
+
+  // Track active heading while scrolling
+  useEffect(() => {
+    const container = scrollRef.current;
+    if (!container || headings.length === 0) return;
+
+    const handleScroll = () => {
+      const containerTop = container.getBoundingClientRect().top;
+      let current = headings[0]?.id || null;
+      for (const h of headings) {
+        const el = container.querySelector(`#${CSS.escape(h.id)}`);
+        if (el) {
+          const offset = el.getBoundingClientRect().top - containerTop;
+          if (offset <= 80) {
+            current = h.id;
+          }
         }
-        .markdown-body h1 { 
-            font-size: 2.25rem; 
-            font-weight: 800; 
-            border-bottom: 2px solid #e2e8f0; 
-            padding-bottom: 0.5rem; 
-            color: #0f172a; 
-            margin-top: 2rem;
-            margin-bottom: 1rem;
+      }
+      setActiveHeadingId(current);
+    };
+
+    handleScroll();
+    container.addEventListener('scroll', handleScroll, { passive: true });
+    return () => container.removeEventListener('scroll', handleScroll);
+  }, [headings]);
+
+  const handleNavigate = (id) => {
+    const el = scrollRef.current?.querySelector(`#${CSS.escape(id)}`);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      setActiveHeadingId(id);
+    }
+  };
+
+  // Heading ID de-duplication tracker per render pass
+  const headingSeen = new Map();
+  const makeHeadingComponent = (Tag) => {
+    return function Heading({ children, ...props }) {
+      const text = extractTextFromChildren(children);
+      const base = slugifyHeading(text) || 'section';
+      const count = headingSeen.get(base) || 0;
+      headingSeen.set(base, count + 1);
+      const id = count === 0 ? base : `${base}-${count}`;
+      return (
+        <Tag id={id} {...props}>
+          {children}
+        </Tag>
+      );
+    };
+  };
+
+  const components = {
+    h1: makeHeadingComponent('h1'),
+    h2: makeHeadingComponent('h2'),
+    h3: makeHeadingComponent('h3'),
+    pre({ children }) {
+      const child = React.Children.only(children);
+      if (React.isValidElement(child)) {
+        const className = child.props?.className || '';
+        const match = /language-([\w-]+)/.exec(className);
+        const language = match ? match[1] : '';
+        const rawCode = extractTextFromChildren(child.props?.children).replace(/\n$/, '');
+
+        const looksLikeMermaid =
+          /^(graph |flowchart |sequenceDiagram|classDiagram|stateDiagram|erDiagram|gantt|pie |gitGraph)/.test(
+            rawCode.trim()
+          );
+
+        if (language === 'mermaid' || looksLikeMermaid) {
+          return (
+            <MermaidBlock
+              code={rawCode.trim()}
+              isDark={isDark}
+              onImageClick={setFullscreenImage}
+            />
+          );
         }
-        .markdown-body h2 { 
-            font-size: 1.875rem; 
-            font-weight: 700; 
-            border-bottom: 1px solid #e2e8f0; 
-            padding-bottom: 0.4rem; 
-            color: #1e293b; 
-            margin-top: 1.75rem;
-            margin-bottom: 0.875rem;
-        }
-        .markdown-body h3 { 
-            font-size: 1.5rem; 
-            font-weight: 600; 
-            color: #334155; 
-            margin-top: 1.5rem;
-            margin-bottom: 0.75rem;
-        }
-        .markdown-body h4 { 
-            font-size: 1.25rem; 
-            font-weight: 600; 
-            color: #475569;
-            margin-top: 1.25rem;
-            margin-bottom: 0.625rem;
-        }
-        .markdown-body p { 
-            margin-bottom: 1.25rem; 
-            line-height: 1.75; 
-        }
-        .markdown-body code { 
-            background: #f1f5f9; 
-            padding: 3px 6px; 
-            border-radius: 4px; 
-            font-family: "SF Mono", Monaco, "Cascadia Code", monospace; 
-            font-size: 0.875em;
-            color: #e11d48;
-            font-weight: 500;
-        }
-        .markdown-body pre { 
-            background: #1e293b; 
-            padding: 1.25rem; 
-            border-radius: 8px; 
-            overflow: auto; 
-            border: 1px solid #334155; 
-            margin: 1.5rem 0;
-        }
-        .markdown-body pre code { 
-            background: transparent; 
-            padding: 0; 
-            color: #e2e8f0;
-            font-weight: 400;
-        }
-        .markdown-body blockquote { 
-            border-left: 4px solid #3b82f6; 
-            padding-left: 1.25rem; 
-            color: #64748b; 
-            font-style: italic;
-            margin: 1.5rem 0;
-            background: #f8fafc;
-            padding: 1rem 1.25rem;
-            border-radius: 0 4px 4px 0;
-        }
-        .markdown-body ul, .markdown-body ol {
-            margin-bottom: 1.25rem;
-            padding-left: 2rem;
-        }
-        .markdown-body li {
-            margin-bottom: 0.5rem;
-        }
-        .markdown-body table {
-            border-collapse: collapse;
-            width: 100%;
-            margin: 1.5rem 0;
-            border: 1px solid #e2e8f0;
-            border-radius: 8px;
-            overflow: hidden;
-        }
-        .markdown-body th {
-            background: #f8fafc;
-            padding: 0.75rem;
-            text-align: left;
-            font-weight: 600;
-            color: #1e293b;
-            border-bottom: 2px solid #e2e8f0;
-        }
-        .markdown-body td {
-            padding: 0.75rem;
-            border-bottom: 1px solid #f1f5f9;
-        }
-        .markdown-body a {
-            color: #3b82f6;
-            text-decoration: none;
-            border-bottom: 1px solid transparent;
-            transition: border-color 0.2s;
-        }
-        .markdown-body a:hover {
-            border-bottom-color: #3b82f6;
-        }
-        .markdown-body hr {
-            border: none;
-            border-top: 2px solid #e2e8f0;
-            margin: 2rem 0;
-        }
-        .mermaid-diagram svg {
-            max-width: 100%;
-            height: auto;
-        }
-      `}</style>
+
+        return (
+          <CodeBlock language={language} rawCode={rawCode}>
+            <pre>{child}</pre>
+          </CodeBlock>
+        );
+      }
+      return <pre>{children}</pre>;
+    },
+    a({ href, children, ...props }) {
+      const resolved = resolveMarkdownLink(href, metadata?.relative_path || '');
+      if (resolved) {
+        return (
+          <a
+            href={href}
+            onClick={(e) => {
+              e.preventDefault();
+              if (resolved.isAnchorOnly && resolved.hash) {
+                handleNavigate(slugifyHeading(resolved.hash));
+              } else if (onOpenRelativeFile) {
+                onOpenRelativeFile(resolved.relativePath, resolved.hash);
+              }
+            }}
+            {...props}
+          >
+            {children}
+          </a>
+        );
+      }
+      return (
+        <a href={href} target="_blank" rel="noopener noreferrer" {...props}>
+          {children}
+        </a>
+      );
+    },
+    img({ src, alt, ...props }) {
+      const resolvedSrc = resolveImageSrc(src, metadata?.relative_path || '');
+      return (
+        <div className="relative inline-block group my-4">
+          <img
+            src={resolvedSrc}
+            alt={alt}
+            className="max-w-full h-auto rounded-xl border border-slate-200 dark:border-slate-800 cursor-pointer transition-all hover:shadow-lg"
+            onClick={() => setFullscreenImage({ src: resolvedSrc, alt })}
+            {...props}
+          />
+          <button
+            type="button"
+            onClick={() => setFullscreenImage({ src: resolvedSrc, alt })}
+            className="absolute top-2.5 right-2.5 p-1.5 bg-slate-900/70 hover:bg-slate-900 rounded-lg text-white opacity-0 group-hover:opacity-100 transition-opacity"
+            title="View fullscreen"
+          >
+            <Maximize2 size={14} />
+          </button>
         </div>
-    );
+      );
+    },
+  };
+
+  const breadcrumbs = metadata?.relative_path
+    ? metadata.relative_path.split(/[\\/]/)
+    : [];
+
+  return (
+    <div className="h-full w-full flex overflow-hidden bg-white dark:bg-slate-950">
+      <div
+        ref={scrollRef}
+        className="flex-1 h-full overflow-y-auto px-6 sm:px-10 lg:px-14 py-8 print-container"
+      >
+        <div className="max-w-3xl mx-auto">
+          {/* Document Meta Strip */}
+          {metadata && (
+            <div className="mb-6 pb-4 border-b border-slate-100 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400 no-print">
+              <div className="flex items-center gap-1 flex-wrap font-mono text-[11.5px]">
+                {breadcrumbs.map((segment, i) => (
+                  <React.Fragment key={i}>
+                    {i > 0 && <ChevronRight size={12} className="text-slate-300 dark:text-slate-600" />}
+                    <span
+                      className={
+                        i === breadcrumbs.length - 1
+                          ? 'text-slate-800 dark:text-slate-200 font-medium'
+                          : 'text-slate-400 dark:text-slate-500'
+                      }
+                    >
+                      {segment}
+                    </span>
+                  </React.Fragment>
+                ))}
+              </div>
+              <div className="flex items-center gap-2.5">
+                {metadata.word_count != null && (
+                  <span className="inline-flex items-center gap-1">
+                    <BookOpen size={12} />
+                    {metadata.word_count} words
+                  </span>
+                )}
+                {metadata.reading_time_min != null && (
+                  <span className="inline-flex items-center gap-1">
+                    <Clock size={12} />
+                    {metadata.reading_time_min} min read
+                  </span>
+                )}
+                <span className="w-px h-3.5 bg-slate-200 dark:bg-slate-700" />
+                <button
+                  type="button"
+                  onClick={handleCopyMarkdown}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 transition-colors"
+                  title="Copy raw markdown"
+                >
+                  {copiedMd ? <Check size={12} className="text-emerald-500" /> : <Copy size={12} />}
+                  <span className="hidden sm:inline">{copiedMd ? 'Copied' : 'Copy MD'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 transition-colors"
+                  title="Print or export to PDF"
+                >
+                  <Printer size={12} />
+                  <span className="hidden sm:inline">PDF</span>
+                </button>
+              </div>
+            </div>
+          )}
+
+          <div ref={articleRef} className="markdown-body">
+            <PreviewErrorBoundary resetKey={metadata?.path || content?.slice(0, 64)}>
+              <ReactMarkdown
+                remarkPlugins={[remarkGfm, remarkMath]}
+                rehypePlugins={[rehypeHighlight, rehypeKatex]}
+                components={components}
+              >
+                {content}
+              </ReactMarkdown>
+            </PreviewErrorBoundary>
+          </div>
+        </div>
+      </div>
+
+      {showToc && (
+        <TableOfContents
+          headings={headings}
+          activeId={activeHeadingId}
+          onNavigate={handleNavigate}
+        />
+      )}
+
+      {fullscreenImage && (
+        <ImageModal
+          src={fullscreenImage.src}
+          alt={fullscreenImage.alt}
+          onClose={() => setFullscreenImage(null)}
+        />
+      )}
+    </div>
+  );
 }

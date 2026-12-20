@@ -10,24 +10,28 @@ python3 -m venv .venv
 . .venv/bin/activate
 pip install -r requirements.txt
 # Run normally
-uvicorn main:app --reload --port 8000
+uvicorn main:app --reload --port 8765
 ```
 
-Enable full-text search (optional)
+## Environment Variables
 
-Set the environment variable `ENABLE_SEARCH=1` before starting the server. Also set `MARKDOWN_ROOT` to point to the root of your markdown collection.
+- `MARKDOWN_ROOT` / `DOCS_DIR`: Root folder of your markdown collection (defaults to `backend/docs`).
+- `ENABLE_SEARCH`: Enabled by default (`1`). Uses SQLite FTS5 with BM25 ranking; set to `0` to force live file-scan fallback.
+- `CORS_ORIGINS`: Comma-separated allowed origins (defaults to `http://localhost:5178,http://127.0.0.1:5178,http://localhost:8765,http://127.0.0.1:8765`).
 
-```bash
-export ENABLE_SEARCH=1
-export MARKDOWN_ROOT=/path/to/markdown/root
-uvicorn main:app --reload --port 8000
-```
+## API Endpoints
 
-If the Python build's SQLite lacks FTS5 support the server will log a message and fall back to the simple on-the-fly file-scan search.
+- `GET /api/status` — Returns `docs_root`, search engine availability, `indexed_files`, and `last_indexed_at`.
+- `POST /api/reindex` — Rebuilds the FTS5 index for `MARKDOWN_ROOT`.
+- `GET /api/tree?path=...` — Returns nested `.md` directory tree.
+- `GET /api/file?path=...` — Reads a markdown file with metadata (`word_count`, `reading_time_min`, `relative_path`, `modified_at`).
+- `POST /api/file` — Saves a markdown file and incrementally updates the FTS5 index.
+- `GET /api/asset?path=...` — Safely serves relative image assets inside `MARKDOWN_ROOT` (`.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`, `.svg`).
+- `GET /api/search?q=...&path=...` — BM25-ranked FTS5 search with plain-text snippets, `line`, `heading`, and `highlights` (falls back to file-scan if FTS5 is unavailable).
 
-Index location
+## Index Location
 
-When enabled the search database is stored at `<MARKDOWN_ROOT>/.search_index/search.db`.
+When enabled, the search database is stored at `<MARKDOWN_ROOT>/.search_index/search.db`.
 
 Control scripts
 

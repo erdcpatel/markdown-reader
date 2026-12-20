@@ -24,7 +24,7 @@ start_backend() {
     UVICORN="uvicorn"
   fi
 
-  (cd "$ROOT_DIR/backend" && nohup env MARKDOWN_ROOT="${MARKDOWN_ROOT:-$ROOT_DIR}" $UVICORN main:app --host 127.0.0.1 --port 8000 > "$LOGS_DIR/backend.log" 2>&1 & echo $! > "$backend_pidfile")
+  (cd "$ROOT_DIR/backend" && nohup env MARKDOWN_ROOT="${MARKDOWN_ROOT:-$ROOT_DIR}" $UVICORN main:app --host 127.0.0.1 --port 8765 > "$LOGS_DIR/backend.log" 2>&1 & echo $! > "$backend_pidfile")
   sleep 0.5
   # Try to detect the actual uvicorn process (uvicorn may spawn children). Prefer the uvicorn main:app process.
   uv_pid=$(pgrep -f "uvicorn.*main:app" | head -n 1 || true)

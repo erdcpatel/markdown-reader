@@ -1,4 +1,4 @@
-# Welcome to Mar (Edited)kdown Reader Pro
+# Welcome to Markdown Reader Pro
 
 A professional, enterprise-grade markdown reader with advanced diagram support and intuitive navigation.
 
