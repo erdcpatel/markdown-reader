@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   ChevronRight,
   ChevronDown,
@@ -8,7 +8,6 @@ import {
   Search,
   X,
   RefreshCw,
-  Hash,
   PanelLeftClose,
   FilePlus,
   FolderPlus,
@@ -18,10 +17,34 @@ import {
 } from 'lucide-react';
 import { HighlightedText } from '../utils/highlight';
 
+function filterTreeByName(nodes = [], query = '') {
+  const q = query.trim().toLowerCase();
+  if (!q) return nodes;
+
+  const result = [];
+  for (const node of nodes) {
+    const nameMatch = node.name.toLowerCase().includes(q);
+    if (node.type === 'directory') {
+      if (nameMatch) {
+        result.push(node);
+      } else {
+        const filteredChildren = filterTreeByName(node.children || [], q);
+        if (filteredChildren.length > 0) {
+          result.push({ ...node, children: filteredChildren });
+        }
+      }
+    } else if (nameMatch || (node.relative_path || '').toLowerCase().includes(q)) {
+      result.push(node);
+    }
+  }
+  return result;
+}
+
 const FileItem = ({
   item,
   level,
   activePath,
+  filterQuery = '',
   onSelect,
   onRenameEntry,
   onRequestDelete,
@@ -30,6 +53,7 @@ const FileItem = ({
   const [isRenaming, setIsRenaming] = useState(false);
   const [renameValue, setRenameValue] = useState(item.name);
   const isDir = item.type === 'directory';
+  const isExpanded = Boolean(filterQuery.trim()) || isOpen;
   const isActive = !isDir && item.path === activePath;
   const paddingLeft = `${level * 14 + 12}px`;
 
@@ -69,12 +93,12 @@ const FileItem = ({
       >
         <span className="mr-1.5 w-4 flex items-center justify-center shrink-0 text-slate-400">
           {isDir ? (
-            isOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />
+            isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />
           ) : null}
         </span>
         <span className="mr-2 shrink-0">
           {isDir ? (
-            isOpen ? (
+            isExpanded ? (
               <FolderOpen size={15} className="text-blue-500 dark:text-blue-400" />
             ) : (
               <Folder size={15} className="text-slate-400 dark:text-slate-500" />
@@ -120,7 +144,13 @@ const FileItem = ({
           </div>
         ) : (
           <>
-            <span className="truncate flex-1">{item.name}</span>
+            <span className="truncate flex-1">
+              {filterQuery.trim() ? (
+                <HighlightedText text={item.name} terms={[filterQuery.trim()]} />
+              ) : (
+                item.name
+              )}
+            </span>
             <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity shrink-0 ml-1">
               <button
                 type="button"
@@ -152,7 +182,7 @@ const FileItem = ({
         )}
       </div>
 
-      {isDir && isOpen && item.children && (
+      {isDir && isExpanded && item.children && (
         <div>
           {item.children.map((child) => (
             <FileItem
@@ -160,6 +190,7 @@ const FileItem = ({
               item={child}
               level={level + 1}
               activePath={activePath}
+              filterQuery={filterQuery}
               onSelect={onSelect}
               onRenameEntry={onRenameEntry}
               onRequestDelete={onRequestDelete}
@@ -175,7 +206,6 @@ export default function Sidebar({
   data,
   activePath,
   onSelectFile,
-  onSearch,
   onCollapse,
   searchStatus,
   onReindex,
@@ -184,42 +214,15 @@ export default function Sidebar({
   onRenameEntry,
   onDeleteEntry,
 }) {
-  const [searchQuery, setSearchQuery] = useState('');
-  const [searchResults, setSearchResults] = useState([]);
-  const [isSearching, setIsSearching] = useState(false);
+  const [filterQuery, setFilterQuery] = useState('');
   const [createMode, setCreateMode] = useState(null); // "file" | "directory" | null
   const [createPath, setCreatePath] = useState('');
   const [pendingDelete, setPendingDelete] = useState(null);
 
-  useEffect(() => {
-    const trimmed = searchQuery.trim();
-    if (trimmed.length < 2) {
-      setSearchResults([]);
-      setIsSearching(false);
-      return;
-    }
-
-    let cancelled = false;
-    const delayDebounceFn = setTimeout(async () => {
-      setIsSearching(true);
-      try {
-        const response = await onSearch(trimmed);
-        if (!cancelled) {
-          setSearchResults(Array.isArray(response) ? response : []);
-        }
-      } catch (error) {
-        console.error('Search error:', error);
-        if (!cancelled) setSearchResults([]);
-      } finally {
-        if (!cancelled) setIsSearching(false);
-      }
-    }, 220);
-
-    return () => {
-      cancelled = true;
-      clearTimeout(delayDebounceFn);
-    };
-  }, [searchQuery, onSearch]);
+  const filteredData = useMemo(
+    () => filterTreeByName(data || [], filterQuery),
+    [data, filterQuery]
+  );
 
   const handleCreateSubmit = async (e) => {
     e.preventDefault();
@@ -332,7 +335,7 @@ export default function Sidebar({
           </form>
         )}
 
-        {/* Inline Sidebar Search */}
+        {/* Instant File Name Filter */}
         <div className="relative">
           <Search
             className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
@@ -340,15 +343,18 @@ export default function Sidebar({
           />
           <input
             type="text"
-            placeholder="Filter docs..."
+            placeholder="Filter files..."
             className="w-full bg-white dark:bg-slate-950/70 border border-slate-200 dark:border-slate-700/80 text-slate-800 dark:text-slate-100 placeholder-slate-400 rounded-lg py-1.5 pl-8 pr-7 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500 transition-all"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
+            value={filterQuery}
+            onChange={(e) => setFilterQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') setFilterQuery('');
+            }}
           />
-          {searchQuery && (
+          {filterQuery && (
             <button
               type="button"
-              onClick={() => setSearchQuery('')}
+              onClick={() => setFilterQuery('')}
               className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
               aria-label="Clear filter"
             >
@@ -358,81 +364,32 @@ export default function Sidebar({
         </div>
       </div>
 
-      {/* Tree or Search Results */}
+      {/* Filtered File Tree */}
       <div className="flex-1 overflow-y-auto px-2 py-2">
-        {searchQuery.trim().length >= 2 ? (
-          <div>
-            <div className="px-2 py-1.5 text-[10.5px] font-semibold text-slate-400 uppercase tracking-wider flex justify-between items-center">
-              <span>Results ({searchResults.length})</span>
-              {isSearching && <span className="animate-pulse normal-case">Searching...</span>}
-            </div>
-            {searchResults.length > 0 ? (
-              <div className="space-y-1 mt-1">
-                {searchResults.map((result, idx) => (
-                  <button
-                    key={`${result.path}-${idx}`}
-                    onClick={() =>
-                      onSelectFile(
-                        { path: result.path, name: result.name },
-                        {
-                          query: searchQuery.trim(),
-                          highlights: result.highlights,
-                          line: result.line,
-                          heading: result.heading,
-                          snippet: result.snippet,
-                        }
-                      )
-                    }
-                    className="w-full text-left p-2.5 rounded-lg bg-white/70 dark:bg-slate-800/40 hover:bg-blue-50 dark:hover:bg-blue-500/15 border border-slate-200/70 dark:border-slate-800 hover:border-blue-200 dark:hover:border-blue-500/30 transition-all group"
-                  >
-                    <div className="flex items-center gap-1.5 mb-1 min-w-0">
-                      <FileText size={13} className="text-blue-500 shrink-0" />
-                      <span className="text-xs font-semibold text-slate-800 dark:text-slate-100 truncate">
-                        {result.name}
-                      </span>
-                      {result.line != null && (
-                        <span className="text-[10px] font-mono text-slate-400 ml-auto shrink-0">
-                          L{result.line}
-                        </span>
-                      )}
-                    </div>
-                    {result.heading && (
-                      <div className="flex items-center gap-1 text-[10px] text-slate-400 mb-1 pl-4 truncate">
-                        <Hash size={10} className="shrink-0" />
-                        <span className="truncate">{result.heading}</span>
-                      </div>
-                    )}
-                    <div className="text-[11.5px] text-slate-600 dark:text-slate-300 line-clamp-2 pl-4 leading-relaxed">
-                      <HighlightedText text={result.snippet} terms={result.highlights} />
-                    </div>
-                  </button>
-                ))}
-              </div>
-            ) : (
-              !isSearching && (
-                <div className="px-4 py-8 text-center text-slate-400">
-                  <Search className="mx-auto mb-2 opacity-40" size={26} />
-                  <p className="text-xs font-medium text-slate-600 dark:text-slate-300">
-                    No results found
-                  </p>
-                  <p className="text-[11px] mt-0.5">Try a different keyword</p>
-                </div>
-              )
-            )}
-          </div>
-        ) : data.length > 0 ? (
+        {filteredData.length > 0 ? (
           <div className="space-y-0.5">
-            {data.map((item) => (
+            {filteredData.map((item) => (
               <FileItem
                 key={item.path}
                 item={item}
                 level={0}
                 activePath={activePath}
+                filterQuery={filterQuery}
                 onSelect={(file) => onSelectFile(file)}
                 onRenameEntry={onRenameEntry}
                 onRequestDelete={setPendingDelete}
               />
             ))}
+          </div>
+        ) : filterQuery.trim() ? (
+          <div className="px-4 py-8 text-center text-slate-400">
+            <Search className="mx-auto mb-2 opacity-40" size={26} />
+            <p className="text-xs font-medium text-slate-600 dark:text-slate-300">
+              No matching files
+            </p>
+            <p className="text-[11px] mt-0.5">
+              Use <span className="font-mono">⌘K</span> to search inside docs
+            </p>
           </div>
         ) : (
           <div className="px-4 py-10 text-center">

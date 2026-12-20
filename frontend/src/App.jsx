@@ -50,6 +50,7 @@ function App() {
   const [docsRoot, setDocsRoot] = useState(() => localStorage.getItem(STORAGE_KEYS.docsRoot) || '');
   const [docsRootInput, setDocsRootInput] = useState('');
   const [workspaces, setWorkspaces] = useState(() => loadJson(STORAGE_KEYS.workspaces, []));
+  const [workspaceSearch, setWorkspaceSearch] = useState('');
   const [showRootPopover, setShowRootPopover] = useState(false);
   const [isPickingFolder, setIsPickingFolder] = useState(false);
   const [tabs, setTabs] = useState([]);
@@ -506,10 +507,11 @@ function App() {
         setIsEditMode(false);
         setPendingSearchMatch(null);
         setDocsRootInput('');
+        setWorkspaceSearch('');
         setShowRootPopover(false);
 
         setWorkspaces((prev) => {
-          const next = [canonical, ...prev.filter((w) => w !== canonical)].slice(0, 8);
+          const next = [canonical, ...prev.filter((w) => w !== canonical)].slice(0, 50);
           localStorage.setItem(STORAGE_KEYS.workspaces, JSON.stringify(next));
           return next;
         });
@@ -519,10 +521,20 @@ function App() {
         const folderName = canonical.split(/[\\/]/).filter(Boolean).pop() || canonical;
         toast.success(`Switched workspace to ${folderName}`);
       } catch (e) {
-        toast.error(e.response?.data?.detail || 'Failed to switch workspace folder');
+        const msg = e.response?.data?.detail || 'Failed to switch workspace folder';
+        if (e.response?.status === 404 && workspaces.includes(target)) {
+          toast.error(msg, {
+            action: {
+              label: 'Remove',
+              onClick: () => removeWorkspace(target),
+            },
+          });
+        } else {
+          toast.error(msg);
+        }
       }
     },
-    [fetchTree, fetchStatus]
+    [fetchTree, fetchStatus, workspaces]
   );
 
   const handlePickWorkspace = useCallback(async () => {
@@ -545,6 +557,19 @@ function App() {
       localStorage.setItem(STORAGE_KEYS.workspaces, JSON.stringify(next));
       return next;
     });
+    const folderName = folderPath.split(/[\\/]/).filter(Boolean).pop() || folderPath;
+    toast.success(`Removed ${folderName} from saved workspaces`);
+  };
+
+  const clearInactiveWorkspaces = () => {
+    const activeRoot = searchStatus?.docs_root;
+    setWorkspaces((prev) => {
+      const next = activeRoot && prev.includes(activeRoot) ? [activeRoot] : [];
+      localStorage.setItem(STORAGE_KEYS.workspaces, JSON.stringify(next));
+      return next;
+    });
+    setWorkspaceSearch('');
+    toast.success('Cleared inactive workspaces');
   };
 
   // Seed current backend docs_root into saved workspaces list once loaded
@@ -553,7 +578,7 @@ function App() {
     if (!activeRoot) return;
     setWorkspaces((prev) => {
       if (prev.includes(activeRoot)) return prev;
-      const next = [activeRoot, ...prev].slice(0, 8);
+      const next = [activeRoot, ...prev].slice(0, 50);
       localStorage.setItem(STORAGE_KEYS.workspaces, JSON.stringify(next));
       return next;
     });
@@ -655,54 +680,126 @@ function App() {
                   </button>
                 </div>
 
-                {workspaces.length > 0 && (
-                  <div className="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800">
-                    <div className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
-                      Saved Workspaces
-                    </div>
-                    <div className="space-y-1 max-h-44 overflow-y-auto">
-                      {workspaces.map((ws) => {
-                        const isActive = ws === searchStatus?.docs_root;
-                        const label = ws.split(/[\\/]/).filter(Boolean).pop() || ws;
-                        return (
-                          <div
-                            key={ws}
-                            className={`flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs group transition-colors ${
-                              isActive
-                                ? 'bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300'
-                                : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300'
-                            }`}
+                {workspaces.length > 0 && (() => {
+                  const wsQuery = workspaceSearch.trim().toLowerCase();
+                  const basenameCounts = new Map();
+                  for (const w of workspaces) {
+                    const base = w.split(/[\\/]/).filter(Boolean).pop() || w;
+                    basenameCounts.set(base, (basenameCounts.get(base) || 0) + 1);
+                  }
+                  const filteredWorkspaces = wsQuery
+                    ? workspaces.filter((ws) => ws.toLowerCase().includes(wsQuery))
+                    : workspaces;
+                  const hasInactive = workspaces.some((ws) => ws !== searchStatus?.docs_root);
+
+                  return (
+                    <div className="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800">
+                      <div className="flex items-center justify-between mb-1.5">
+                        <span className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">
+                          Saved Workspaces ({workspaces.length})
+                        </span>
+                        {hasInactive && (
+                          <button
+                            type="button"
+                            onClick={clearInactiveWorkspaces}
+                            className="text-[10.5px] font-medium text-slate-400 hover:text-red-500 dark:hover:text-red-400 transition-colors"
+                            title="Remove all saved workspaces except the active one"
                           >
+                            Clear inactive
+                          </button>
+                        )}
+                      </div>
+
+                      {workspaces.length > 1 && (
+                        <div className="relative mb-2">
+                          <Search
+                            size={12}
+                            className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
+                          />
+                          <input
+                            type="text"
+                            placeholder="Filter workspaces..."
+                            value={workspaceSearch}
+                            onChange={(e) => setWorkspaceSearch(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' && filteredWorkspaces.length > 0) {
+                                switchWorkspace(filteredWorkspaces[0]);
+                              } else if (e.key === 'Escape') {
+                                setWorkspaceSearch('');
+                                setShowRootPopover(false);
+                              }
+                            }}
+                            className="w-full text-xs rounded-lg pl-7 pr-7 py-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+                          />
+                          {workspaceSearch && (
                             <button
                               type="button"
-                              onClick={() => switchWorkspace(ws)}
-                              className="flex items-center gap-2 flex-1 min-w-0 text-left"
-                              title={ws}
+                              onClick={() => setWorkspaceSearch('')}
+                              className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                              aria-label="Clear workspace filter"
                             >
-                              <Folder size={13} className="shrink-0 opacity-75" />
-                              <div className="min-w-0 flex-1">
-                                <div className="font-medium truncate">{label}</div>
-                                <div className="text-[10px] text-slate-400 font-mono truncate">{ws}</div>
-                              </div>
-                              {isActive && <Check size={13} className="text-blue-500 shrink-0" />}
+                              <X size={12} />
                             </button>
-                            {!isActive && (
-                              <button
-                                type="button"
-                                onClick={() => removeWorkspace(ws)}
-                                className="p-1 text-slate-400 hover:text-red-500 opacity-0 group-hover:opacity-100 rounded transition-opacity"
-                                title="Remove from saved list"
-                                aria-label={`Remove ${label}`}
+                          )}
+                        </div>
+                      )}
+
+                      <div className="space-y-1 max-h-56 overflow-y-auto">
+                        {filteredWorkspaces.length > 0 ? (
+                          filteredWorkspaces.map((ws) => {
+                            const isActive = ws === searchStatus?.docs_root;
+                            const parts = ws.split(/[\\/]/).filter(Boolean);
+                            const base = parts.pop() || ws;
+                            const parent = parts.pop();
+                            const label =
+                              (basenameCounts.get(base) || 0) > 1 && parent
+                                ? `${base} · ${parent}`
+                                : base;
+                            return (
+                              <div
+                                key={ws}
+                                className={`flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs group transition-colors ${
+                                  isActive
+                                    ? 'bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300'
+                                    : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300'
+                                }`}
                               >
-                                <X size={12} />
-                              </button>
-                            )}
+                                <button
+                                  type="button"
+                                  onClick={() => switchWorkspace(ws)}
+                                  className="flex items-center gap-2 flex-1 min-w-0 text-left"
+                                  title={ws}
+                                >
+                                  <Folder size={13} className="shrink-0 opacity-75" />
+                                  <div className="min-w-0 flex-1">
+                                    <div className="font-medium truncate">{label}</div>
+                                    <div className="text-[10px] text-slate-400 font-mono truncate">{ws}</div>
+                                  </div>
+                                  {isActive && <Check size={13} className="text-blue-500 shrink-0" />}
+                                </button>
+                                {!isActive && (
+                                  <button
+                                    type="button"
+                                    onClick={() => removeWorkspace(ws)}
+                                    className="p-1 text-slate-400 hover:text-red-500 opacity-0 group-hover:opacity-100 rounded transition-opacity"
+                                    title="Remove from saved list"
+                                    aria-label={`Remove ${label}`}
+                                  >
+                                    <X size={12} />
+                                  </button>
+                                )}
+                              </div>
+                            );
+                          })
+                        ) : (
+                          <div className="py-4 text-center text-xs text-slate-400">
+                            No workspaces match &ldquo;{workspaceSearch}&rdquo;
                           </div>
-                        );
-                      })}
+                        )}
+                      </div>
                     </div>
-                  </div>
-                )}
+                  );
+                })()}
               </div>
             )}
           </div>
@@ -758,7 +855,6 @@ function App() {
                   data={tree}
                   activePath={activeTabId}
                   onSelectFile={openFile}
-                  onSearch={handleSearch}
                   onCollapse={() => setIsSidebarCollapsed(true)}
                   searchStatus={searchStatus}
                   onReindex={handleReindex}

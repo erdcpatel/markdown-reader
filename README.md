@@ -9,15 +9,16 @@ A modern, local-first Markdown documentation viewer and editor for **Windows & m
 
 ## ✨ Features
 
-- **Multi-Folder Workspaces**: Switch between separate local documentation folders (`~/notes`, `C:\docs`, project repos) right from the header popover (`POST /api/workspace`), saved in `localStorage`.
+- **Multi-Folder Workspaces**: Switch between separate local documentation folders (`~/notes`, `C:\docs`, project repos) from the header popover (`POST /api/workspace`) with a native **`Browse...`** picker (Finder on macOS, modern Explorer on Windows), **`Filter workspaces...`** search, **50-workspace** `localStorage` limit, duplicate-name parent hints, and one-click **`Clear inactive`**.
 - **⌘K Command Palette & Live FTS5 Search**: Instant quick-open (with **Recent** files badge), BM25-ranked SQLite FTS5 full-text search, safe `<mark>` highlighting, heading context, line numbers, prefix matching, and **jump-to-match** pulse highlighting inside opened docs.
+- **Smart Sidebar Explorer**: Instant client-side **`Filter files...`** filename/folder filtering (separate from `⌘K` content search) with auto-expanding matches, plus automatic hiding of folders that contain no `.md` files.
 - **Live Auto-Sync (`watchdog` + SSE)**: Automatically updates the FTS5 index, refreshes the sidebar tree, and reloads open read-only tabs when `.md` files are created, edited, renamed, or deleted outside the app (VS Code, Finder, Windows Explorer, `git pull`). Dirty tabs show a warning toast instead of overwriting unsaved work.
 - **Full File Management (CRUD)**: Create new `.md` files or folders, rename inline, and delete with a custom confirmation modal directly from the sidebar.
 - **Rich Markdown Preview**:
   - **GitHub Flavored Markdown** (`remark-gfm`: tables, task lists, strikethrough, autolinks)
   - **Syntax Highlighting** (`rehype-highlight`) with language headers and one-click **Copy** buttons
   - **LaTeX Math** (`remark-math` + `rehype-katex`)
-  - **Mermaid Diagrams** rendered with `securityLevel: 'strict'`, copy-source button, and click-to-fullscreen modal
+  - **Mermaid Diagrams** rendered with `securityLevel: 'strict'`, `suppressErrorRendering: true` (inline amber error card on invalid syntax so layout never breaks), copy-source button, and click-to-fullscreen modal
   - **Relative `.md` Link Navigation** (cross-platform `/` and `\` safe) & in-page `#anchor` scrolling
   - **On This Page Table of Contents** with scroll-spy navigation
   - **Document Meta Strip** with breadcrumb path, word count, reading time, **Copy MD**, and **Print / PDF** (`@media print`)
@@ -107,6 +108,10 @@ Open **`http://localhost:5178`** in your browser.
 
 ```text
 markdown-reader/
+├── run.py                   # Single cross-platform launcher (client & --dev modes)
+├── AGENTS.md                # Coding-agent rules & verification checklist
+├── .agents/skills/          # Repo-scoped agent development skill
+├── .github/workflows/ci.yml # GitHub Actions CI (Python 3.13 pytest + Vite 8 build)
 ├── backend/
 │   ├── main.py              # FastAPI server (CRUD, workspaces, search, SSE events, assets)
 │   ├── search_index.py      # SQLite FTS5 + BM25 search indexer
