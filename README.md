@@ -41,6 +41,24 @@ A modern, local-first Markdown documentation viewer and editor for **Windows & m
 - **Python 3.13+** (SQLite with FTS5 recommended; automatic fallback if unavailable)
 - **Node.js 18+** and npm
 
+### Quickest Way: Single Cross-Platform Command
+
+Works identically on **Windows, macOS, and Linux** (no Node.js required for normal mode):
+
+```bash
+# Install Python dependencies once
+pip install -r backend/requirements.txt
+
+# Start app (serves API + prebuilt frontend/dist) and open browser
+python run.py
+
+# Optional: start in a specific docs folder
+python run.py --docs /path/to/your/docs
+
+# Developer mode: start FastAPI (--reload) + Vite dev server together
+python run.py --dev
+```
+
 ### Client / Production Mode (No Node.js Needed)
 
 The prebuilt `frontend/dist/` bundle is committed in the repo, so clients checking out the repository only need **Python 3.13+**:
