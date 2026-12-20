@@ -355,9 +355,17 @@ def _open_native_folder_picker() -> Optional[str]:
     if system == "Windows":
         ps_script = (
             "Add-Type -AssemblyName System.Windows.Forms; "
-            "$d = New-Object System.Windows.Forms.FolderBrowserDialog; "
-            "$d.Description = 'Select Markdown Docs Folder'; "
-            "if ($d.ShowDialog() -eq 'OK') { Write-Output $d.SelectedPath }"
+            "$d = New-Object System.Windows.Forms.OpenFileDialog; "
+            "$d.Title = 'Select Markdown Docs Folder'; "
+            "$d.Filter = 'Folders|*.none'; "
+            "$d.CheckFileExists = $false; "
+            "$d.CheckPathExists = $true; "
+            "$d.ValidateNames = $false; "
+            "$d.DereferenceLinks = $true; "
+            "$d.FileName = 'Select Folder'; "
+            "if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { "
+            "Write-Output ([System.IO.Path]::GetDirectoryName($d.FileName)) "
+            "}"
         )
         res = subprocess.run(
             ["powershell", "-NoProfile", "-Command", ps_script],
