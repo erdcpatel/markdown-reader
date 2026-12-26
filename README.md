@@ -25,6 +25,7 @@ A modern, local-first Markdown documentation viewer and editor for **Windows & m
   - **Document Meta Strip** with breadcrumb path, word count, reading time, **Copy MD**, and **Print / PDF** (`@media print`)
   - Safe local relative image serving via `/api/asset`
 - **Split-View Editing & Session Persistence**: Monaco Editor synced with Light/Dark theme, `⌘S` save, dirty-tab dots, **Sonner** toasts, and persisted open tabs / active doc / recent files in `localStorage`.
+- **Installable Desktop App (PWA)**: Ships a Web App Manifest, PNG icons (`192×192`, `512×512`, `apple-touch-icon`), and a service worker so Chrome, Edge, and Safari can install MarkDesk into its own standalone window (Dock / Taskbar). *(Note: the local Python server still needs to be running.)*
 
 ## ⌨️ Keyboard Shortcuts
 
