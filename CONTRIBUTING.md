@@ -21,13 +21,13 @@ By participating in this project, you agree to maintain a respectful and inclusi
 
 2. **Clone your fork**
    ```bash
-   git clone https://github.com/YOUR_USERNAME/markdown-reader.git
-   cd markdown-reader
+   git clone https://github.com/YOUR_USERNAME/md-reader.git
+   cd md-reader
    ```
 
 3. **Add upstream remote**
    ```bash
-   git remote add upstream https://github.com/erdcpatel/markdown-reader.git
+   git remote add upstream https://github.com/erdcpatel/md-reader.git
    ```
 
 4. **Set up backend**

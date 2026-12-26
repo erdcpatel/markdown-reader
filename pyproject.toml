@@ -1,0 +1,79 @@
+[build-system]
+requires = ["hatchling>=1.25.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "md-reader"
+dynamic = ["version"]
+description = "Local-first Markdown documentation viewer & editor with FTS5 search, Mermaid diagrams, callouts, live sync, and multi-folder workspaces."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.13"
+authors = [
+    { name = "Dhaval Patel" },
+]
+keywords = [
+    "markdown",
+    "reader",
+    "viewer",
+    "editor",
+    "documentation",
+    "mermaid",
+    "fastapi",
+    "fts5",
+    "search",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Web Environment",
+    "Framework :: FastAPI",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: MacOS",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Documentation",
+    "Topic :: Text Processing :: Markup :: Markdown",
+]
+dependencies = [
+    "fastapi>=0.168.3",
+    "uvicorn>=0.58.0",
+    "python-multipart>=0.0.37",
+    "watchdog>=7.1.1",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=9.2.0",
+    "build>=1.2.0",
+    "twine>=6.0.0",
+]
+
+[project.scripts]
+md-reader = "md_reader.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/erdcpatel/md-reader"
+Repository = "https://github.com/erdcpatel/md-reader"
+Issues = "https://github.com/erdcpatel/md-reader/issues"
+
+[tool.hatch.version]
+path = "src/md_reader/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/md_reader"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"frontend/dist" = "md_reader/dist"
+
+[tool.hatch.build.targets.sdist]
+include = [
+    "/src",
+    "/frontend/dist",
+    "/README.md",
+    "/LICENSE",
+    "/pyproject.toml",
+]
