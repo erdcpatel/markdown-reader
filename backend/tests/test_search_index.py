@@ -108,3 +108,26 @@ def test_watcher_auto_sync(tmp_path):
         assert not any(r["name"] == "live_note.md" for r in si.search("AutoWatchToken123"))
     finally:
         w.stop()
+
+
+def test_demo_workspace_bundle():
+    import shutil
+    import sys
+    from pathlib import Path
+
+    src_dir = str(Path(__file__).resolve().parents[2] / "src")
+    if src_dir not in sys.path:
+        sys.path.insert(0, src_dir)
+
+    from markdesk.cli import _prepare_demo_workspace
+
+    demo_dir = _prepare_demo_workspace()
+    try:
+        demo_path = Path(demo_dir)
+        md_files = list(demo_path.rglob("*.md"))
+        assert len(md_files) >= 6
+        assert (demo_path / "01-welcome-tour.md").is_file()
+        assert (demo_path / "meetings" / "2026-12-sample-sync.md").is_file()
+        assert (demo_path / "guides" / "search-and-shortcuts.md").is_file()
+    finally:
+        shutil.rmtree(demo_dir, ignore_errors=True)
