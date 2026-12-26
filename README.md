@@ -3,6 +3,7 @@
 A modern, local-first Markdown documentation viewer and editor for **Windows & macOS** with multi-folder workspace switching, live BM25-ranked FTS5 search, a `⌘K` Command Palette, file CRUD, auto-sync, Mermaid diagrams, GFM, KaTeX math, Light/Dark mode, and Print/PDF export.
 
 ![MarkDesk](https://img.shields.io/badge/version-0.1.0-blue.svg)
+[![PyPI](https://img.shields.io/pypi/v/markdesk)](https://pypi.org/project/markdesk/)
 ![License](https://img.shields.io/badge/license-MIT-green.svg)
 ![React](https://img.shields.io/badge/React-19.2.0-61DAFB?logo=react)
 ![FastAPI](https://img.shields.io/badge/FastAPI-Latest-009688?logo=fastapi)
@@ -46,10 +47,27 @@ A modern, local-first Markdown documentation viewer and editor for **Windows & m
 
 ```bash
 pip install markdesk
+
+# Explore all features in a temporary interactive demo workspace
+markdesk --demo
+
+# Open your own markdown folder (defaults to current directory)
 markdesk --docs /path/to/your/docs
 ```
 
-*(Requires Python 3.13+. No Node.js or npm needed — the UI is bundled inside the wheel.)*
+*(Requires Python 3.13+. No Node.js or npm needed — the UI and demo docs are bundled inside the wheel.)*
+
+#### CLI Options
+
+| Flag | Description |
+|---|---|
+| `--demo` | Launch a temporary showcase workspace demonstrating all features |
+| `--docs PATH` | Initial markdown documentation folder (defaults to current directory) |
+| `--host HOST` | Host to bind (default: `127.0.0.1`) |
+| `--port PORT` | Port to bind (default: `8765`) |
+| `--no-browser` | Do not automatically open the browser |
+| `--no-search` | Disable SQLite FTS5 indexing and use live file-scan |
+| `--version` | Print installed `markdesk` version |
 
 ### Quickest Way (From Repo Checkout)
 

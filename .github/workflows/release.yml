@@ -59,6 +59,7 @@ jobs:
               names = z.namelist()
           assert 'markdesk/dist/index.html' in names, f'Missing bundled UI in {whl}'
           assert 'markdesk/cli.py' in names, f'Missing CLI in {whl}'
+          assert 'markdesk/demo_docs/01-welcome-tour.md' in names, f'Missing demo docs in {whl}'
           print('Verified wheel contents:', whl)
           "
 

@@ -13,6 +13,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import urllib.request
@@ -55,11 +56,18 @@ def main() -> int:
     parser.add_argument("--host", default="127.0.0.1", help="Backend host (default: 127.0.0.1).")
     parser.add_argument("--port", type=int, default=DEFAULT_BACKEND_PORT, help=f"Backend port (default: {DEFAULT_BACKEND_PORT}).")
     parser.add_argument("--docs", help="Optional initial MARKDOWN_ROOT folder path.")
+    parser.add_argument("--demo", action="store_true", help="Launch a temporary showcase workspace demonstrating all features.")
     parser.add_argument("--no-browser", action="store_true", help="Do not automatically open the browser.")
     args = parser.parse_args()
 
     env = os.environ.copy()
-    if args.docs:
+    demo_dir: str | None = None
+    if args.demo:
+        source_dir = ROOT_DIR / "src" / "markdesk" / "demo_docs"
+        demo_dir = tempfile.mkdtemp(prefix="markdesk-demo-")
+        shutil.copytree(source_dir, demo_dir, dirs_exist_ok=True)
+        env["MARKDOWN_ROOT"] = demo_dir
+    elif args.docs:
         env["MARKDOWN_ROOT"] = os.path.abspath(os.path.expanduser(args.docs))
 
     backend_cmd = [
@@ -110,6 +118,8 @@ def main() -> int:
         return 0
     finally:
         _terminate(procs)
+        if demo_dir and os.path.isdir(demo_dir):
+            shutil.rmtree(demo_dir, ignore_errors=True)
 
 
 if __name__ == "__main__":
