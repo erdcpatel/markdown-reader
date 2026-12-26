@@ -74,7 +74,9 @@ async def lifespan(app: FastAPI):
         watcher = None
 
 
-app = FastAPI(title="Markdown Reader API", version="2.2.0", lifespan=lifespan)
+from markdesk import __version__
+
+app = FastAPI(title="MarkDesk API", version=__version__, lifespan=lifespan)
 
 # Tighten CORS origins (override with comma-separated CORS_ORIGINS if needed)
 _cors_env = os.environ.get(
