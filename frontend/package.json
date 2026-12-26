@@ -13,7 +13,7 @@
     "@monaco-editor/react": "^4.7.0",
     "axios": "^1.13.2",
     "highlight.js": "^11.13.0",
-    "katex": "^0.19.1",
+    "katex": "^0.19.2",
     "lucide-react": "^0.562.0",
     "mermaid": "^11.12.2",
     "react": "^19.2.0",
@@ -38,5 +38,9 @@
     "globals": "^16.5.0",
     "tailwindcss": "^4.3.5",
     "vite": "^8.4.4"
+  },
+  "overrides": {
+    "dompurify": "^3.5.2",
+    "katex": "^0.19.2"
   }
 }
