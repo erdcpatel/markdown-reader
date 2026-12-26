@@ -1,11 +1,11 @@
 ---
-name: md-reader-dev
+name: markdesk-dev
 description: Project-specific conventions, commands, security rules, and verification workflow for developing and maintaining the Markdown Reader app (FastAPI + Python 3.13 + React 19 + Vite 8 + Tailwind 4).
 ---
 
 # Markdown Reader Development Skill
 
-Use this skill whenever making changes to `md-reader` (`github.com/erdcpatel/md-reader`).
+Use this skill whenever making changes to `markdesk` (`github.com/erdcpatel/markdesk`).
 
 ## Architecture & Ports
 - **Backend (`backend/`)**:

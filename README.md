@@ -45,8 +45,8 @@ A modern, local-first Markdown documentation viewer and editor for **Windows & m
 ### Install from PyPI (Recommended)
 
 ```bash
-pip install md-reader
-md-reader --docs /path/to/your/docs
+pip install markdesk
+markdesk --docs /path/to/your/docs
 ```
 
 *(Requires Python 3.13+. No Node.js or npm needed — the UI is bundled inside the wheel.)*
@@ -116,10 +116,10 @@ Open **`http://localhost:5178`** in your browser.
 ## 📁 Project Structure
 
 ```text
-md-reader/
-├── pyproject.toml           # PyPI package config (md-reader, bundles frontend/dist)
+markdesk/
+├── pyproject.toml           # PyPI package config (markdesk, bundles frontend/dist)
 ├── run.py                   # Single cross-platform launcher (client & --dev modes)
-├── src/md_reader/           # Installable Python package & `md-reader` CLI
+├── src/markdesk/            # Installable Python package & `markdesk` CLI
 ├── AGENTS.md                # Coding-agent rules & verification checklist
 ├── .agents/skills/          # Repo-scoped agent development skill
 ├── .github/workflows/

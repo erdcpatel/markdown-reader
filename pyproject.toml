@@ -3,7 +3,7 @@ requires = ["hatchling>=1.25.0"]
 build-backend = "hatchling.build"
 
 [project]
-name = "md-reader"
+name = "markdesk"
 dynamic = ["version"]
 description = "Local-first Markdown documentation viewer & editor with FTS5 search, Mermaid diagrams, callouts, live sync, and multi-folder workspaces."
 readme = "README.md"
@@ -53,21 +53,22 @@ dev = [
 ]
 
 [project.scripts]
-md-reader = "md_reader.cli:main"
+markdesk = "markdesk.cli:main"
+md-reader = "markdesk.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/erdcpatel/md-reader"
-Repository = "https://github.com/erdcpatel/md-reader"
-Issues = "https://github.com/erdcpatel/md-reader/issues"
+Homepage = "https://github.com/erdcpatel/markdesk"
+Repository = "https://github.com/erdcpatel/markdesk"
+Issues = "https://github.com/erdcpatel/markdesk/issues"
 
 [tool.hatch.version]
-path = "src/md_reader/__init__.py"
+path = "src/markdesk/__init__.py"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/md_reader"]
+packages = ["src/markdesk"]
 
 [tool.hatch.build.targets.wheel.force-include]
-"frontend/dist" = "md_reader/dist"
+"frontend/dist" = "markdesk/dist"
 
 [tool.hatch.build.targets.sdist]
 include = [
