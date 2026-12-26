@@ -42,7 +42,16 @@ A modern, local-first Markdown documentation viewer and editor for **Windows & m
 - **Python 3.13+** (SQLite with FTS5 recommended; automatic fallback if unavailable)
 - **Node.js 18+** and npm
 
-### Quickest Way: Single Cross-Platform Command
+### Install from PyPI (Recommended)
+
+```bash
+pip install md-reader
+md-reader --docs /path/to/your/docs
+```
+
+*(Requires Python 3.13+. No Node.js or npm needed — the UI is bundled inside the wheel.)*
+
+### Quickest Way (From Repo Checkout)
 
 Works identically on **Windows, macOS, and Linux** (no Node.js required for normal mode):
 
@@ -107,12 +116,16 @@ Open **`http://localhost:5178`** in your browser.
 ## 📁 Project Structure
 
 ```text
-markdown-reader/
+md-reader/
+├── pyproject.toml           # PyPI package config (md-reader, bundles frontend/dist)
 ├── run.py                   # Single cross-platform launcher (client & --dev modes)
+├── src/md_reader/           # Installable Python package & `md-reader` CLI
 ├── AGENTS.md                # Coding-agent rules & verification checklist
 ├── .agents/skills/          # Repo-scoped agent development skill
-├── .github/workflows/ci.yml # GitHub Actions CI (Python 3.13 pytest + Vite 8 build)
-├── backend/
+├── .github/workflows/
+│   ├── ci.yml               # GitHub Actions CI (Python 3.13 pytest + Vite 8 build)
+│   └── release.yml          # TestPyPI & PyPI OIDC Trusted Publishing
+├── backend/                 # Compatibility shims + sample docs + pytest suite
 │   ├── main.py              # FastAPI server (CRUD, workspaces, search, SSE events, assets)
 │   ├── search_index.py      # SQLite FTS5 + BM25 search indexer
 │   ├── watcher.py           # Debounced watchdog file watcher

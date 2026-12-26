@@ -19,7 +19,9 @@ dist-ssr/
 .DS_Store
 Thumbs.db
 
-# Search index and runtime artifacts
+# Python build artifacts (keep frontend/dist/ tracked!)
+/dist/
+*.egg-info/
 .search_index/
 .pids/
 logs/
