@@ -1,5 +1,5 @@
 [project]
-name = "md-reader-backend"
+name = "markdesk-backend"
 version = "2.3.0"
 description = "FastAPI backend for Markdown Reader with FTS5 search, watchdog auto-sync, CRUD, and workspaces"
 requires-python = ">=3.13"

@@ -57,8 +57,8 @@ jobs:
           whl = glob.glob('dist/*.whl')[0]
           with zipfile.ZipFile(whl) as z:
               names = z.namelist()
-          assert 'md_reader/dist/index.html' in names, f'Missing bundled UI in {whl}'
-          assert 'md_reader/cli.py' in names, f'Missing CLI in {whl}'
+          assert 'markdesk/dist/index.html' in names, f'Missing bundled UI in {whl}'
+          assert 'markdesk/cli.py' in names, f'Missing CLI in {whl}'
           print('Verified wheel contents:', whl)
           "
 
@@ -77,7 +77,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: testpypi
-      url: https://test.pypi.org/p/md-reader
+      url: https://test.pypi.org/p/markdesk
     permissions:
       id-token: write
     steps:
@@ -102,7 +102,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: pypi
-      url: https://pypi.org/p/md-reader
+      url: https://pypi.org/p/markdesk
     permissions:
       id-token: write
     steps:

@@ -1,4 +1,4 @@
-"""CLI entry point for the `md-reader` PyPI package."""
+"""CLI entry point for the `markdesk` PyPI package."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ import webbrowser
 
 import uvicorn
 
-from md_reader import __version__
+from markdesk import __version__
 
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 8765
@@ -30,7 +30,7 @@ def _wait_and_open_browser(url: str, timeout: float = 15.0) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        prog="md-reader",
+        prog="markdesk",
         description="Local-first Markdown documentation viewer & editor with FTS5 search, Mermaid, and live sync.",
     )
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
@@ -58,7 +58,7 @@ def main() -> int:
     os.environ["CORS_ORIGINS"] = ",".join(merged)
 
     url = f"http://{args.host}:{args.port}"
-    print(f"Markdown Reader v{__version__}")
+    print(f"MarkDesk v{__version__}")
     print(f"  Docs: {docs_root}")
     print(f"  URL:  {url}")
     print("Press Ctrl+C to stop.")
@@ -66,7 +66,7 @@ def main() -> int:
     if not args.no_browser:
         threading.Thread(target=_wait_and_open_browser, args=(url,), daemon=True).start()
 
-    from md_reader.main import app
+    from markdesk.main import app
 
     uvicorn.run(app, host=args.host, port=args.port)
     return 0
